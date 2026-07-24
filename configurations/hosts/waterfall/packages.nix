@@ -2,5 +2,6 @@
   imports = lib.concatMap mod [
     "base"
     "gaming"
+    "gnome"
   ];
 }
