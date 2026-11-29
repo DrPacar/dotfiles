@@ -46,6 +46,7 @@ Runs all enabled server health checks in sequence:
   - vaultwarden check  (if enabled)
   - notify check       (if enabled)
   - beszel check       (if enabled)
+  - paperless check    (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -206,6 +207,10 @@ if [ "$HAS_BESZEL" = "1" ]; then
 	else
 		run_suite "beszel check" beszel-ctl check
 	fi
+fi
+
+if [ "$HAS_PAPERLESS" = "1" ]; then
+	run_suite "paperless check" paperless-ctl check
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then
