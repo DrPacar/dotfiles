@@ -104,6 +104,9 @@ in {
         // pCfg.extraSettings;
     };
 
+    services.tika.port = mkIf pCfg.officeSupport.enable pCfg.officeSupport.tikaPort;
+    services.gotenberg.port = mkIf pCfg.officeSupport.enable pCfg.officeSupport.gotenbergPort;
+
     systemd.tmpfiles.settings."10-paperless" = mkIf pCfg.exporter.enable {
       "${pCfg.exporter.directory}".d = {
         mode = "0750";
