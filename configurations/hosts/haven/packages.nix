@@ -64,6 +64,7 @@
 
     paperless = {
       enable = true;
+      passwordFile = config.sops.secrets.services_password.path;
     };
 
     uptime-kuma = {
@@ -212,12 +213,8 @@
       };
       pruneOpts = ["--keep-last 1"];
       databases = {
-        postgresql.enable = true; # Immich PostgreSQL database
+        postgresql.enable = true; # Immich & Paperless-ngx PostgreSQL databases
         sqlite = [
-          {
-            path = "/var/lib/paperless/db.sqlite3";
-            destName = "paperless.sqlite3";
-          }
           {
             path = "/var/lib/private/uptime-kuma/kuma.db";
             destName = "uptime-kuma.sqlite3";
@@ -232,6 +229,7 @@
         "/var/backup/vaultwarden" # Atomic SQLite snapshot + RSA key (dumped at 03:30)
         "/var/lib/immich" # Immich original photos & videos
         "/var/lib/paperless/media" # Paperless archived PDFs & originals
+        "/var/lib/paperless/export" # Portable Paperless checksummed document exports
         "/var/lib/private/AdGuardHome/AdGuardHome.yaml"
         "/var/lib/private/ntfy-sh"
         "/var/lib/private/beszel-hub/id_ed25519" # Beszel Hub agent SSH key

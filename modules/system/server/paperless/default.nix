@@ -1,0 +1,200 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (lib) mkIf optionalAttrs;
+  cfg = config.server;
+  pCfg = cfg.paperless;
+  pl = import ./_lib.nix {inherit config lib pkgs;};
+
+  watchdogScript = pkgs.writeShellApplication {
+    name = "paperless-watchdog";
+    runtimeInputs = with pkgs; [
+      systemd
+      curl
+      coreutils
+    ];
+    runtimeEnv =
+      pl.commonEnv
+      // {
+        FAILURE_THRESHOLD = toString pCfg.watchdog.failureThreshold;
+        NOTIFY_BIN = pl.notifyBin;
+      };
+    text = builtins.readFile ./scripts/watchdog.sh;
+  };
+in {
+  config = mkIf (cfg.enable && pCfg.enable) {
+    nixpkgs.overlays = [
+      (_final: prev: {
+        paperless-ngx = prev.paperless-ngx.overrideAttrs (old: {
+          pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["torch"];
+        });
+      })
+    ];
+
+    services.paperless = {
+      enable = true;
+      address = "127.0.0.1";
+      port = pCfg.port;
+      dataDir = pCfg.dataDir;
+      mediaDir = pCfg.mediaDir;
+      consumptionDir = pCfg.consumptionDir;
+      consumptionDirIsPublic = pCfg.consumptionDirIsPublic;
+      passwordFile = mkIf (pCfg.passwordFile != null) pCfg.passwordFile;
+      configureTika = pCfg.officeSupport.enable;
+
+      database.createLocally = pl.usePostgres;
+
+      exporter = {
+        enable = pCfg.exporter.enable;
+        directory = pCfg.exporter.directory;
+        onCalendar = pCfg.exporter.calendar;
+        settings = {
+          compare-checksums = true;
+          delete = true;
+        };
+      };
+
+      settings =
+        {
+          PAPERLESS_URL = pl.externalUrl;
+          PAPERLESS_ALLOWED_HOSTS = lib.concatStringsSep "," pl.allowedHostsList;
+          PAPERLESS_CSRF_TRUSTED_ORIGINS = lib.concatStringsSep "," pl.csrfTrustedOriginsList;
+          PAPERLESS_CORS_ALLOWED_HOSTS = lib.concatStringsSep "," pl.csrfTrustedOriginsList;
+          PAPERLESS_USE_X_FORWARDED_HOST = true;
+          PAPERLESS_USE_X_FORWARDED_PORT = true;
+          PAPERLESS_PROXY_SSL_HEADER = [
+            "HTTP_X_FORWARDED_PROTO"
+            "https"
+          ];
+          PAPERLESS_TIME_ZONE = config.time.timeZone or "Europe/Vienna";
+          PAPERLESS_DB_READ_CACHE_ENABLED = true;
+
+          PAPERLESS_TASK_WORKERS = pCfg.workers.taskWorkers;
+          PAPERLESS_THREADS_PER_WORKER = pCfg.workers.threadsPerWorker;
+
+          PAPERLESS_OCR_LANGUAGE = pCfg.ocrLanguage;
+          PAPERLESS_OCR_MODE = pCfg.ocr.mode;
+          PAPERLESS_OCR_OUTPUT_TYPE = pCfg.ocr.outputType;
+          PAPERLESS_OCR_CLEAN = pCfg.ocr.clean;
+          PAPERLESS_OCR_DESKEW = pCfg.ocr.deskew;
+          PAPERLESS_OCR_ROTATE_PAGES = pCfg.ocr.rotatePages;
+          PAPERLESS_OCR_ROTATE_PAGES_THRESHOLD = pCfg.ocr.rotatePagesThreshold;
+          PAPERLESS_OCR_USER_ARGS = {
+            optimize = pCfg.ocr.optimize;
+            pdfa_image_compression = pCfg.ocr.imageCompression;
+          };
+          PAPERLESS_DATE_ORDER = pCfg.ocr.dateOrder;
+
+          PAPERLESS_FILENAME_FORMAT_REMOVE_NONE = pCfg.filenameFormatRemoveNone;
+
+          PAPERLESS_CONSUMER_RECURSIVE = pCfg.consumer.recursive;
+          PAPERLESS_CONSUMER_DELETE_DUPLICATES = pCfg.consumer.deleteDuplicates;
+          PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS = pCfg.consumer.subdirsAsTags;
+          PAPERLESS_CONSUMER_IGNORE_PATTERNS = pCfg.consumer.ignorePatterns;
+        }
+        // optionalAttrs (pCfg.passwordFile != null) {
+          PAPERLESS_ADMIN_USER = cfg.adminUser;
+        }
+        // optionalAttrs (pCfg.filenameFormat != null) {
+          PAPERLESS_FILENAME_FORMAT = pCfg.filenameFormat;
+        }
+        // pCfg.extraSettings;
+    };
+
+    systemd.tmpfiles.settings."10-paperless" = mkIf pCfg.exporter.enable {
+      "${pCfg.exporter.directory}".d = {
+        mode = "0750";
+        user = config.services.paperless.user;
+        group = config.services.paperless.group;
+      };
+    };
+
+    systemd.slices.system-paperless = mkIf pCfg.resources.enable {
+      sliceConfig = {
+        CPUWeight = pCfg.resources.cpuWeight;
+        IOWeight = pCfg.resources.ioWeight;
+        MemoryHigh = pCfg.resources.memoryHigh;
+        MemoryMax = pCfg.resources.memoryMax;
+      };
+    };
+
+    systemd.services = lib.mkMerge [
+      (mkIf pCfg.resources.enable {
+        paperless-web.serviceConfig = {
+          MemoryHigh = "768M";
+          MemoryMax = "1280M";
+          RestartSec = "15s";
+        };
+        paperless-task-queue.serviceConfig = {
+          MemoryHigh = "1536M";
+          MemoryMax = "2560M";
+          RestartSec = "15s";
+        };
+        paperless-scheduler.serviceConfig = {
+          MemoryHigh = "384M";
+          MemoryMax = "768M";
+          RestartSec = "15s";
+        };
+        paperless-consumer.serviceConfig = {
+          MemoryHigh = "256M";
+          MemoryMax = "512M";
+          RestartSec = "15s";
+        };
+        redis-paperless.serviceConfig = {
+          Slice = "system-paperless.slice";
+          MemoryHigh = "256M";
+          MemoryMax = "512M";
+          Restart = "on-failure";
+          RestartSec = "10s";
+        };
+      })
+      (mkIf (pCfg.resources.enable && pCfg.exporter.enable) {
+        paperless-exporter.serviceConfig = {
+          Slice = "system-paperless.slice";
+          MemoryHigh = "768M";
+          MemoryMax = "1536M";
+        };
+      })
+      (mkIf (pCfg.resources.enable && pCfg.officeSupport.enable) {
+        tika.serviceConfig = {
+          Slice = "system-paperless.slice";
+          MemoryHigh = "512M";
+          MemoryMax = "1G";
+          Restart = "on-failure";
+          RestartSec = "10s";
+        };
+        gotenberg.serviceConfig = {
+          Slice = "system-paperless.slice";
+          MemoryHigh = "512M";
+          MemoryMax = "1G";
+          Restart = "on-failure";
+          RestartSec = "10s";
+        };
+      })
+      (mkIf pCfg.watchdog.enable {
+        paperless-watchdog = {
+          description = "Health check and auto-recovery for Paperless-ngx";
+          serviceConfig = {
+            Type = "oneshot";
+            RuntimeDirectory = "paperless-watchdog";
+            RuntimeDirectoryPreserve = "yes";
+            ExecStart = "${watchdogScript}/bin/paperless-watchdog";
+          };
+        };
+      })
+    ];
+
+    systemd.timers.paperless-watchdog = mkIf pCfg.watchdog.enable {
+      description = "Timer for Paperless-ngx health check";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnBootSec = "2m";
+        OnUnitActiveSec = pCfg.watchdog.interval;
+        RandomizedDelaySec = "10s";
+      };
+    };
+  };
+}

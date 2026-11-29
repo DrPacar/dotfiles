@@ -89,7 +89,7 @@ in
     serviceKey = "paperless";
     subdomain = serverCfg.paperless.subdomain;
     domain = serverCfg.domain;
-    aliases = ["docs"];
+    aliases = serverCfg.paperless.aliases or ["docs"];
     port = serverCfg.paperless.port;
     category = "Dokumente & Archiv";
     desc = "Dokumentenmanagement mit automatischer OCR-Texterkennung und Volltextsuche.";
