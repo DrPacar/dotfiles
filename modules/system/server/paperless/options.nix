@@ -86,6 +86,18 @@ in {
         default = true;
         description = "Enable Apache Tika and Gotenberg integration for consuming Office (.docx/.xlsx/.odt) and email (.eml) files.";
       };
+
+      tikaPort = mkOption {
+        type = types.port;
+        default = 9998;
+        description = "Localhost TCP port for Apache Tika server.";
+      };
+
+      gotenbergPort = mkOption {
+        type = types.port;
+        default = 28982;
+        description = "Localhost TCP port for Gotenberg API server (avoids common 3000 port conflicts).";
+      };
     };
 
     ocrLanguage = mkOption {
@@ -221,14 +233,14 @@ in {
       ignorePatterns = mkOption {
         type = types.listOf types.str;
         default = [
-          ".DS_Store"
-          "._*"
-          "Thumbs.db"
-          "desktop.ini"
-          "*.tmp"
-          "*.part"
+          "^~\\$.*"
+          ".*\\.tmp$"
+          ".*\\.part$"
+          ".*\\.crdownload$"
+          ".*\\.partial$"
+          ".*~$"
         ];
-        description = "Glob patterns ignored by the Paperless document consumer.";
+        description = "Python regex patterns (matched against filename) ignored by the Paperless document consumer in addition to upstream defaults.";
       };
     };
 

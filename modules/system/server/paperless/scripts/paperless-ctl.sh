@@ -36,9 +36,11 @@ check_health() {
 		fi
 	done
 
-	if [ ! -S /run/redis-paperless/redis.sock ]; then
-		echo "[FAIL] Redis socket /run/redis-paperless/redis.sock missing" >&2
-		return 1
+	if [ "$(id -u)" -eq 0 ] || [ -x /run/redis-paperless ]; then
+		if [ ! -S /run/redis-paperless/redis.sock ]; then
+			echo "[FAIL] Redis socket /run/redis-paperless/redis.sock missing" >&2
+			return 1
+		fi
 	fi
 
 	if [ "$PAPERLESS_USE_POSTGRES" = "1" ]; then
