@@ -59,6 +59,33 @@ in {
       })
     ];
 
+    assertions = let
+      consumeStr = toString pCfg.consumptionDir;
+      mediaStr = toString pCfg.mediaDir;
+      exportStr = toString pCfg.exporter.directory;
+      overlapsConsume = dir: dir == consumeStr || (pCfg.consumer.recursive && lib.hasPrefix "${consumeStr}/" dir);
+    in [
+      {
+        assertion = pCfg.passwordFile == null || !(lib.hasPrefix builtins.storeDir (toString pCfg.passwordFile));
+        message = "server.paperless: 'passwordFile' must not point to a path in the Nix store (secrets would be world-readable).";
+      }
+      {
+        assertion =
+          !pCfg.officeSupport.enable
+          || (
+            pCfg.port
+            != pCfg.officeSupport.tikaPort
+            && pCfg.port != pCfg.officeSupport.gotenbergPort
+            && pCfg.officeSupport.tikaPort != pCfg.officeSupport.gotenbergPort
+          );
+        message = "server.paperless: 'port', 'officeSupport.tikaPort', and 'officeSupport.gotenbergPort' must use distinct TCP ports.";
+      }
+      {
+        assertion = !(overlapsConsume mediaStr) && (!pCfg.exporter.enable || !(overlapsConsume exportStr));
+        message = "server.paperless: 'consumptionDir' must not overlap 'mediaDir' or 'exporter.directory' (would cause recursive re-ingestion).";
+      }
+    ];
+
     services.paperless = {
       enable = true;
       address = "127.0.0.1";
