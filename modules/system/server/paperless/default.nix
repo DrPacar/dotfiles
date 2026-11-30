@@ -45,6 +45,16 @@ in {
             };
           }).overrideAttrs (old: {
             pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["torch"];
+            # These 5 mocked unit tests assert Gotenberg 8 form fields/URLs superseded by our Gotenberg 9 patch.
+            disabledTests =
+              (old.disabledTests or [])
+              ++ lib.optionals (lib.versionAtLeast (prev.gotenberg.version or "0") "9") [
+                "test_generate_pdf_from_html_with_pdfa"
+                "test_generate_pdf_html_email"
+                "test_generate_pdf_html_email_merge_failure"
+                "test_generate_pdf_layout_options"
+                "test_request_pdf_a_format"
+              ];
           });
       })
     ];
