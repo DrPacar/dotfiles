@@ -64,6 +64,7 @@
 
     paperless = {
       enable = true;
+      consumptionDir = "/data/paperless-inbox";
       passwordFile = config.sops.secrets.services_password.path;
     };
 
