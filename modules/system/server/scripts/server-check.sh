@@ -47,6 +47,7 @@ Runs all enabled server health checks in sequence:
   - notify check       (if enabled)
   - beszel check       (if enabled)
   - paperless check    (if enabled)
+  - immich check       (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -211,6 +212,10 @@ fi
 
 if [ "$HAS_PAPERLESS" = "1" ]; then
 	run_suite "paperless check" paperless-ctl check
+fi
+
+if [ "$HAS_IMMICH" = "1" ]; then
+	run_suite "immich check" immich-ctl check
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then

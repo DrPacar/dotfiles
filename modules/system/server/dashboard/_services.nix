@@ -76,7 +76,7 @@ in
     serviceKey = "immich";
     subdomain = serverCfg.immich.subdomain;
     domain = serverCfg.domain;
-    aliases = ["photos"];
+    aliases = serverCfg.immich.aliases or ["photos"];
     port = serverCfg.immich.port;
     category = "Fotos & Medien";
     desc = "Selbst gehostetes Backup und Verwaltung von Fotos und Videos.";
