@@ -1,0 +1,35 @@
+--- a/gotenberg_client/options.py
++++ b/gotenberg_client/options.py
+@@ -174,7 +174,7 @@ class PdfAFormat(enum.Enum):
+                 stacklevel=2,
+             )
+             return {}
+-        return {"pdfa": format_name}
++        return {"stages": json.dumps([{"op": "remediate", "profile": format_name}])}
+ 
+ 
+ @enum.unique
+--- a/gotenberg_client/_merge/routes.py
++++ b/gotenberg_client/_merge/routes.py
+@@ -47,7 +47,19 @@ class _BaseMergePdfFilesRoute(
+     https://gotenberg.dev/docs/routes#convert-into-pdfa--pdfua-route
+     """
+ 
+-    ENDPOINT_URL: Final[str] = "/forms/pdfengines/merge"
++    ENDPOINT_URL: Final[str] = "/forms/pdf/merge"
++
++    def reset(self) -> None:
++        super().reset()
++        self._route_url = self.ENDPOINT_URL
++
++    def pdf_format(self, pdf_format: PdfAFormat) -> Self:
++        super().pdf_format(pdf_format)
++        if "stages" in self._form_data:
++            stages = json.loads(self._form_data["stages"])
++            if not any(stage.get("op") == "merge" for stage in stages):
++                stages.insert(0, {"op": "merge"})
++            self._form_data["stages"] = json.dumps(stages)
++            self._route_url = "/forms/pdf/pipe"
++        return self
+ 
+     def merge(self, files: list[Path]) -> Self:

@@ -30,38 +30,19 @@ in {
       (_final: prev: {
         paperless-ngx =
           (prev.paperless-ngx.override {
-            extraPythonPackageOverrides = _pyFinal: pyPrev:
-              optionalAttrs (
-                lib.versionAtLeast (prev.gotenberg.version or "0") "9"
-                && lib.versionOlder (pyPrev.gotenberg-client.version or "0") "2.0"
-              ) {
-                # Gotenberg 9 replaced the 'pdfa' form field with 'stages' remediate ops
-                # and moved /forms/pdfengines/merge -> /forms/pdf/merge (or /forms/pdf/pipe with stages).
-                gotenberg-client = pyPrev.gotenberg-client.overridePythonAttrs (old: {
-                  postPatch =
-                    (old.postPatch or "")
-                    + ''
-                                        substituteInPlace gotenberg_client/options.py \
-                                          --replace-fail '        return {"pdfa": format_name}' '        return {"stages": json.dumps([{"op": "remediate", "profile": format_name}])}'
-                                        substituteInPlace gotenberg_client/_merge/routes.py \
-                                          --replace-fail '    ENDPOINT_URL: Final[str] = "/forms/pdfengines/merge"' '    ENDPOINT_URL: Final[str] = "/forms/pdf/merge"
-
-                      def reset(self) -> None:
-                          super().reset()
-                          self._route_url = self.ENDPOINT_URL
-
-                      def pdf_format(self, pdf_format: PdfAFormat) -> Self:
-                          super().pdf_format(pdf_format)
-                          if "stages" in self._form_data:
-                              stages = json.loads(self._form_data["stages"])
-                              if not any(stage.get("op") == "merge" for stage in stages):
-                                  stages.insert(0, {"op": "merge"})
-                              self._form_data["stages"] = json.dumps(stages)
-                              self._route_url = "/forms/pdf/pipe"
-                          return self'
-                    '';
-                });
-              };
+            extraPythonPackageOverrides = _pyFinal: pyPrev: {
+              # Gotenberg 9 replaced the 'pdfa' form field with 'stages' remediate ops
+              # and moved /forms/pdfengines/merge -> /forms/pdf/merge (or /forms/pdf/pipe with stages).
+              gotenberg-client = pyPrev.gotenberg-client.overridePythonAttrs (old: {
+                patches =
+                  (old.patches or [])
+                  ++ lib.optional (
+                    lib.versionAtLeast (prev.gotenberg.version or "0") "9"
+                    && lib.versionOlder (old.version or "0") "2.0"
+                  )
+                  ./gotenberg-9-compat.patch;
+              });
+            };
           }).overrideAttrs (old: {
             pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["torch"];
           });
