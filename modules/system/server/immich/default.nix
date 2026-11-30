@@ -159,7 +159,6 @@ in {
     ];
 
     systemd.slices.system-immich = mkIf iCfg.resources.enable {
-      description = "Immich Photo and Video Management Slice";
       sliceConfig = {
         CPUWeight = iCfg.resources.cpuWeight;
         IOWeight = iCfg.resources.ioWeight;
@@ -173,7 +172,6 @@ in {
         immich-server.serviceConfig = {
           MemoryHigh = "1536M";
           MemoryMax = "2560M";
-          RestartSec = "5s";
         };
         redis-immich.serviceConfig = {
           Slice = "system-immich.slice";
@@ -187,7 +185,6 @@ in {
         immich-machine-learning.serviceConfig = {
           MemoryHigh = "1536M";
           MemoryMax = "2560M";
-          RestartSec = "5s";
         };
       })
       (mkIf iCfg.watchdog.enable {
