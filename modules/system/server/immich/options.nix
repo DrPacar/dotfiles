@@ -354,8 +354,8 @@ in {
 
       clipModel = mkOption {
         type = types.str;
-        default = "ViT-B-32__openai";
-        description = "CLIP model used for semantic smart search.";
+        default = "XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k";
+        description = "CLIP model used for semantic smart search (multilingual DE/EN 512-dim model by default).";
       };
 
       facialModel = mkOption {
