@@ -239,6 +239,7 @@
       exclude = [
         "/var/lib/immich/thumbs"
         "/var/lib/immich/encoded-video"
+        "/var/lib/immich/backups"
         "**/db.sqlite3-wal"
         "**/db.sqlite3-shm"
       ];
