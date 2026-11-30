@@ -62,9 +62,9 @@ in {
       machine-learning = {
         enable = iCfg.machineLearning.enable;
         environment = {
-          IMMICH_PORT = toString iCfg.machineLearning.port;
-          MACHINE_LEARNING_WORKERS = toString iCfg.machineLearning.workers;
-          MACHINE_LEARNING_WORKER_TIMEOUT = toString iCfg.machineLearning.workerTimeout;
+          IMMICH_PORT = lib.mkForce (toString iCfg.machineLearning.port);
+          MACHINE_LEARNING_WORKERS = lib.mkForce (toString iCfg.machineLearning.workers);
+          MACHINE_LEARNING_WORKER_TIMEOUT = lib.mkForce (toString iCfg.machineLearning.workerTimeout);
           MACHINE_LEARNING_MODEL_TTL = toString iCfg.machineLearning.modelTtl;
           MACHINE_LEARNING_REQUEST_THREADS = toString iCfg.machineLearning.requestThreads;
           MACHINE_LEARNING_MODEL_INTRA_OP_THREADS = toString iCfg.machineLearning.requestThreads;
