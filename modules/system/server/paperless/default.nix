@@ -71,6 +71,7 @@ in {
           ];
           PAPERLESS_TIME_ZONE = config.time.timeZone or "Europe/Vienna";
           PAPERLESS_DB_READ_CACHE_ENABLED = true;
+          PAPERLESS_ENABLE_UPDATE_CHECK = pCfg.enableUpdateCheck;
 
           PAPERLESS_TASK_WORKERS = pCfg.workers.taskWorkers;
           PAPERLESS_THREADS_PER_WORKER = pCfg.workers.threadsPerWorker;
@@ -94,6 +95,12 @@ in {
           PAPERLESS_CONSUMER_DELETE_DUPLICATES = pCfg.consumer.deleteDuplicates;
           PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS = pCfg.consumer.subdirsAsTags;
           PAPERLESS_CONSUMER_IGNORE_PATTERNS = pCfg.consumer.ignorePatterns;
+        }
+        // optionalAttrs (pCfg.ocr.dateParserLanguages != null) {
+          PAPERLESS_DATE_PARSER_LANGUAGES = pCfg.ocr.dateParserLanguages;
+        }
+        // optionalAttrs (pCfg.ocr.imageDpi != null) {
+          PAPERLESS_OCR_IMAGE_DPI = pCfg.ocr.imageDpi;
         }
         // optionalAttrs (pCfg.passwordFile != null) {
           PAPERLESS_ADMIN_USER = cfg.adminUser;

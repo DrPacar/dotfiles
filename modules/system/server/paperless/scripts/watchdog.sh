@@ -7,11 +7,12 @@ set -euo pipefail
 
 : "${PAPERLESS_LOCAL_URL:?PAPERLESS_LOCAL_URL environment variable is required}"
 : "${PAPERLESS_OFFICE_ENABLED:=0}"
+: "${PAPERLESS_TIKA_URL:=http://127.0.0.1:9998}"
+: "${PAPERLESS_GOTENBERG_URL:=http://127.0.0.1:28982}"
 FAILURE_THRESHOLD="${FAILURE_THRESHOLD:-3}"
 NOTIFY_BIN="${NOTIFY_BIN:-}"
 
 STATE_DIR="/run/paperless-watchdog"
-FAIL_FILE="${STATE_DIR}/web_fails"
 ALERTED_FILE="${STATE_DIR}/alerted"
 
 UNITS=(
@@ -44,6 +45,58 @@ send_alert_once() {
 	fi
 }
 
+is_accepted_http() {
+	local code="$1"
+	local accepted="$2"
+	local candidate
+	for candidate in $accepted; do
+		if [ "$code" = "$candidate" ]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+probe_http_endpoint() {
+	local label="$1"
+	local url="$2"
+	local unit="$3"
+	local key="$4"
+	local accepted="${5:-200}"
+	local fail_file="${STATE_DIR}/${key}_fails"
+
+	if ! systemctl is-active --quiet "$unit"; then
+		return 0
+	fi
+
+	local http_code
+	http_code=$(curl --connect-timeout 3 -m 5 -sS -o /dev/null -w "%{http_code}" "$url" || echo "000")
+	if is_accepted_http "$http_code" "$accepted"; then
+		rm -f "$fail_file"
+		return 0
+	fi
+
+	local fails=0
+	if [ -f "$fail_file" ]; then
+		fails=$(tr -d '[:space:]' <"$fail_file" 2>/dev/null || echo 0)
+	fi
+	if ! [[ $fails =~ ^[0-9]+$ ]]; then
+		fails=0
+	fi
+	fails=$((fails + 1))
+	echo "$fails" >"$fail_file"
+
+	if [ "$fails" -ge "$FAILURE_THRESHOLD" ]; then
+		echo "WARN: [paperless-watchdog] ${label} probe failed ${fails} consecutive times (${url} -> HTTP ${http_code}). Restarting ${unit}..." >&2
+		rm -f "$fail_file"
+		send_alert_once "Paperless: ${label} unresponsive after ${fails} checks (HTTP ${http_code}). Restarting ${unit}." "rotating_light"
+		systemctl restart "$unit"
+	else
+		echo "INFO: [paperless-watchdog] ${label} probe returned HTTP ${http_code} (attempt ${fails}/${FAILURE_THRESHOLD})."
+	fi
+	return 1
+}
+
 mkdir -p "$STATE_DIR"
 
 for u in "${UNITS[@]}"; do
@@ -56,35 +109,21 @@ for u in "${UNITS[@]}"; do
 	fi
 done
 
-if ! systemctl is-active --quiet paperless-web.service; then
-	exit 0
+all_healthy=1
+if ! probe_http_endpoint "Web UI" "${PAPERLESS_LOCAL_URL}/" "paperless-web.service" "web" "200 302"; then
+	all_healthy=0
 fi
 
-http_code=$(curl --connect-timeout 3 -m 5 -sS -o /dev/null -w "%{http_code}" "${PAPERLESS_LOCAL_URL}/" || echo "000")
-if [ "$http_code" = "200" ] || [ "$http_code" = "302" ]; then
-	rm -f "$FAIL_FILE"
-	if [ -f "$ALERTED_FILE" ]; then
-		rm -f "$ALERTED_FILE"
-		send_alert "Paperless: Web interface and services operational again." "white_check_mark"
+if [ "$PAPERLESS_OFFICE_ENABLED" = "1" ]; then
+	if ! probe_http_endpoint "Apache Tika" "${PAPERLESS_TIKA_URL}/tika" "tika.service" "tika" "200"; then
+		all_healthy=0
 	fi
-	exit 0
+	if ! probe_http_endpoint "Gotenberg" "${PAPERLESS_GOTENBERG_URL}/health" "gotenberg.service" "gotenberg" "200"; then
+		all_healthy=0
+	fi
 fi
 
-FAILS=0
-if [ -f "$FAIL_FILE" ]; then
-	FAILS=$(tr -d '[:space:]' <"$FAIL_FILE" 2>/dev/null || echo 0)
-fi
-if ! [[ $FAILS =~ ^[0-9]+$ ]]; then
-	FAILS=0
-fi
-FAILS=$((FAILS + 1))
-echo "$FAILS" >"$FAIL_FILE"
-
-if [ "$FAILS" -ge "$FAILURE_THRESHOLD" ]; then
-	echo "WARN: [paperless-watchdog] Web probe failed $FAILS consecutive times (${PAPERLESS_LOCAL_URL}/ -> HTTP ${http_code}). Restarting paperless-web..." >&2
-	rm -f "$FAIL_FILE"
-	send_alert_once "Paperless: Web UI unresponsive after ${FAILS} checks (HTTP ${http_code}). Restarting paperless-web.service." "rotating_light"
-	systemctl restart paperless-web.service
-else
-	echo "INFO: [paperless-watchdog] Web probe returned HTTP ${http_code} (attempt $FAILS/$FAILURE_THRESHOLD)."
+if [ "$all_healthy" -eq 1 ] && [ -f "$ALERTED_FILE" ]; then
+	rm -f "$ALERTED_FILE"
+	send_alert "Paperless: Web interface, Office parsers, and services operational again." "white_check_mark"
 fi

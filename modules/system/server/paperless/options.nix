@@ -67,6 +67,12 @@ in {
       description = "Optional file containing the initial admin password. When set, provisions admin user automatically.";
     };
 
+    enableUpdateCheck = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Whether Paperless-ngx queries upstream for newer releases in the web UI (disabled on declarative NixOS hosts).";
+    };
+
     database = {
       engine = mkOption {
         type = types.enum [
@@ -182,6 +188,18 @@ in {
         ];
         default = "DMY";
         description = "Preferred ambiguous date parsing order (DMY matches European DD.MM.YYYY documents).";
+      };
+
+      dateParserLanguages = mkOption {
+        type = types.nullOr types.str;
+        default = "de+en";
+        description = "Plus-separated ISO 639-1 languages used by dateparser when extracting document dates (e.g. 'de+en').";
+      };
+
+      imageDpi = mkOption {
+        type = types.nullOr types.ints.positive;
+        default = 300;
+        description = "Fallback DPI assumed for raster images without embedded DPI metadata during OCR.";
       };
     };
 
