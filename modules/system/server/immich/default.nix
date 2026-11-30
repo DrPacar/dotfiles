@@ -24,6 +24,24 @@
       };
     text = builtins.readFile ./scripts/watchdog.sh;
   };
+
+  bootstrapScript = pkgs.writeShellApplication {
+    name = "immich-bootstrap";
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+      coreutils
+    ];
+    runtimeEnv =
+      im.commonEnv
+      // {
+        IMMICH_ADMIN_NAME = iCfg.admin.name;
+      }
+      // lib.optionalAttrs (iCfg.admin.email != null) {
+        IMMICH_ADMIN_EMAIL = iCfg.admin.email;
+      };
+    text = builtins.readFile ./scripts/bootstrap.sh;
+  };
 in {
   config = mkIf (cfg.enable && iCfg.enable) {
     assertions = [
@@ -38,6 +56,18 @@ in {
       {
         assertion = !iCfg.hardwareAcceleration || iCfg.accelBackend == "disabled" || (iCfg.accelerationDevice != null && iCfg.accelerationDevice != "");
         message = "server.immich: 'accelerationDevice' must be set when hardwareAcceleration is enabled.";
+      }
+      {
+        assertion = !iCfg.admin.enable || ((iCfg.admin.email != null && iCfg.admin.email != "") != (iCfg.admin.emailFile != null));
+        message = "server.immich: specify exactly one of 'admin.email' or 'admin.emailFile' when admin provisioning is enabled.";
+      }
+      {
+        assertion = !iCfg.admin.enable || iCfg.admin.emailFile == null || !(lib.hasPrefix builtins.storeDir (toString iCfg.admin.emailFile));
+        message = "server.immich: 'admin.emailFile' must not point inside the Nix store.";
+      }
+      {
+        assertion = !iCfg.admin.enable || (iCfg.admin.passwordFile != null && !(lib.hasPrefix builtins.storeDir (toString iCfg.admin.passwordFile)));
+        message = "server.immich: 'admin.passwordFile' must be set and must not point inside the Nix store.";
       }
     ];
 
@@ -195,6 +225,22 @@ in {
             RuntimeDirectory = "immich-watchdog";
             RuntimeDirectoryPreserve = "yes";
             ExecStart = "${watchdogScript}/bin/immich-watchdog";
+          };
+        };
+      })
+      (mkIf iCfg.admin.enable {
+        immich-bootstrap = {
+          description = "Provision initial Immich admin user if uninitialized";
+          after = ["immich-server.service"];
+          wants = ["immich-server.service"];
+          wantedBy = ["multi-user.target"];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            LoadCredential =
+              ["admin_password:${toString iCfg.admin.passwordFile}"]
+              ++ optionals (iCfg.admin.emailFile != null) ["admin_email:${toString iCfg.admin.emailFile}"];
+            ExecStart = "${bootstrapScript}/bin/immich-bootstrap";
           };
         };
       })

@@ -31,6 +31,34 @@ in {
       description = "Additional subdomain aliases routed to Immich by the reverse proxy.";
     };
 
+    admin = {
+      enable = mkEnableOption "declarative initial Immich admin provisioning via /api/auth/admin-sign-up" // {default = false;};
+
+      name = mkOption {
+        type = types.str;
+        default = cfg.adminUser;
+        description = "Display name of the initial Immich admin user.";
+      };
+
+      email = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Static email address for the initial Immich admin user (alternative to emailFile).";
+      };
+
+      emailFile = mkOption {
+        type = types.nullOr types.path;
+        default = null;
+        description = "Runtime file path containing the initial Immich admin email address (e.g. from sops-nix).";
+      };
+
+      passwordFile = mkOption {
+        type = types.nullOr types.path;
+        default = null;
+        description = "Runtime file path containing the initial Immich admin password (e.g. from sops-nix).";
+      };
+    };
+
     mediaLocation = mkOption {
       type = types.path;
       default = "/var/lib/immich";

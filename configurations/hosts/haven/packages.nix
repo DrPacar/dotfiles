@@ -60,6 +60,11 @@
 
     immich = {
       enable = true;
+      admin = {
+        enable = true;
+        emailFile = config.sops.secrets.email.path;
+        passwordFile = config.sops.secrets.services_password.path;
+      };
     };
 
     paperless = {
