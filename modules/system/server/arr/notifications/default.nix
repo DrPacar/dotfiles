@@ -10,10 +10,18 @@
 
   notifyEnabled = cfg.notifications.enable && (notifyCfg.enable or false);
 
+  notifyTokenFile =
+    if (notifyCfg.auth.enable or false)
+    then (notifyCfg.auth.publishTokenFile or null)
+    else null;
+
   arrNotifyPkg = pkgs.writeShellScriptBin "arr-notify" ''
     export NTFY_URL="''${NTFY_URL:-${cfg.notifications.ntfyUrl}}"
     export NTFY_ALERTS_URL="''${NTFY_ALERTS_URL:-${cfg.notifications.alertsUrl}}"
     export JELLYFIN_URL="''${JELLYFIN_URL:-${cfg.notifications.jellyfinUrl}}"
+    ${lib.optionalString (notifyTokenFile != null) ''
+      export NTFY_TOKEN_FILE="''${NTFY_TOKEN_FILE:-${toString notifyTokenFile}}"
+    ''}
     exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify.py} "$@"
   '';
 in {

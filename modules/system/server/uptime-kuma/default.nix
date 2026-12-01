@@ -28,6 +28,10 @@
   };
 in {
   config = mkIf (cfg.enable && uCfg.enable) {
+    sops.secrets.ntfy_publish_token = mkIf (uCfg.notifications.ntfy.enable && (cfg.notify.enable or false) && (cfg.notify.auth.enable or false)) {
+      restartUnits = ["uptime-kuma-sync.service"];
+    };
+
     services.uptime-kuma = {
       enable = true;
       settings =

@@ -128,6 +128,12 @@ def send_ntfy(
             "Title": title.encode("utf-8"),
             "Priority": priority,
         }
+        token_file = os.environ.get("NTFY_TOKEN_FILE")
+        if token_file and os.path.isfile(token_file):
+            with open(token_file, "r", encoding="utf-8") as tf:
+                token = tf.read().strip()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
         if tags:
             headers["Tags"] = tags
         if click_url:

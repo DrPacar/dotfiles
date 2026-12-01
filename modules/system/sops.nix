@@ -7,26 +7,31 @@
 }: let
   hostName = config.networking.hostName;
 
-  commonSecretsFile = ../../secrets/common.yaml;
-  hostSecretsFile = ../../secrets/${hostName}.yaml;
-
-  extractKeys = file:
-    if builtins.pathExists file
+  listYamlFiles = dir:
+    if builtins.pathExists dir
     then let
-      content = builtins.readFile file;
-      lines = lib.splitString "\n" content;
-      extractKey = line: let
-        m = builtins.match "^([a-zA-Z0-9_-]+):.*" line;
-      in
-        if m != null && (builtins.head m) != "sops"
-        then builtins.head m
-        else null;
+      entries = builtins.readDir dir;
+      yamlNames = lib.filter (
+        name: entries.${name} == "regular" && lib.hasSuffix ".yaml" name
+      ) (builtins.attrNames entries);
     in
-      builtins.filter (x: x != null) (map extractKey lines)
+      map (name: dir + "/${name}") yamlNames
     else [];
 
-  commonKeys = extractKeys commonSecretsFile;
-  hostKeys = extractKeys hostSecretsFile;
+  commonFiles = listYamlFiles ../../secrets/common;
+  hostFiles = listYamlFiles ../../secrets/hosts/${hostName};
+
+  extractKeys = file: let
+    content = builtins.readFile file;
+    lines = lib.splitString "\n" content;
+    extractKey = line: let
+      m = builtins.match "^([a-zA-Z0-9_-]+):.*" line;
+    in
+      if m != null && (builtins.head m) != "sops"
+      then builtins.head m
+      else null;
+  in
+    builtins.filter (x: x != null) (map extractKey lines);
 
   mkSecretEntry = file: name: {
     inherit name;
@@ -37,9 +42,9 @@
     };
   };
 
-  allSecrets =
-    (builtins.listToAttrs (map (mkSecretEntry commonSecretsFile) commonKeys))
-    // (builtins.listToAttrs (map (mkSecretEntry hostSecretsFile) hostKeys));
+  allSecrets = builtins.listToAttrs (
+    lib.concatMap (file: map (mkSecretEntry file) (extractKeys file)) (commonFiles ++ hostFiles)
+  );
 in {
   imports = [
     inputs.sops-nix.nixosModules.sops
@@ -47,7 +52,13 @@ in {
 
   sops = {
     defaultSopsFormat = "yaml";
-    age.keyFile = "/home/luka/.config/sops/age/keys.txt";
+    # Prefer the machine's SSH host key when OpenSSH is enabled so servers decrypt
+    # secrets at boot independently of /home/luka; fall back to user age key elsewhere.
+    age.keyFile = lib.mkDefault (
+      if config.services.openssh.enable
+      then null
+      else "/home/luka/.config/sops/age/keys.txt"
+    );
 
     secrets = allSecrets;
   };

@@ -150,7 +150,14 @@ def sync_kuma(db_path: str, config_path: str, restart_service: str = None) -> in
     notif_id = None
     if notif_cfg and notif_cfg.get("enable", False):
         notif_name = notif_cfg.get("name", "Haven Alerts")
-        inner_config = notif_cfg.get("config", {})
+        inner_config = dict(notif_cfg.get("config", {}))
+        ntfy_token_file = notif_cfg.get("ntfyTokenFile")
+        if ntfy_token_file and os.path.isfile(ntfy_token_file):
+            with open(ntfy_token_file, "r", encoding="utf-8") as tf:
+                token = tf.read().strip()
+            if token:
+                inner_config["ntfyAuthenticationMethod"] = "accessToken"
+                inner_config["ntfyaccesstoken"] = token
         notif_json = json.dumps(inner_config)
 
         # Cleanup duplicate or obsolete notifications
