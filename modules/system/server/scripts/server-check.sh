@@ -246,6 +246,8 @@ if [ "$HAS_CADDY" = "1" ]; then
 fi
 
 if [ "$HAS_DASHBOARD" = "1" ]; then
+	# Invoked dynamically by run_suite
+	# shellcheck disable=SC2329
 	check_dashboard() {
 		systemctl is-active --quiet server-dashboard-api.service || return 1
 		local body
