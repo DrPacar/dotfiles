@@ -89,15 +89,23 @@ function applyLinks() {
     el.href = resolveServiceUrl(sub, targetDomain, port);
   });
 
+  const baseDomain = document.body ? (document.body.getAttribute("data-base-domain") || "") : "";
   document.querySelectorAll("[data-subdomain-pill]").forEach((el) => {
     const sub = el.getAttribute("data-subdomain-pill");
     const port = el.getAttribute("data-port");
     const targetDomain = el.getAttribute("data-target-domain");
-    const domain =
-      currentHost === "localhost" || currentHost === "127.0.0.1"
-        ? "localhost"
-        : targetDomain || currentHost;
-    el.textContent = `${sub}.${domain}`;
+    if (baseDomain && targetDomain === baseDomain) {
+      el.textContent = sub;
+    } else if (baseDomain && targetDomain && targetDomain.endsWith(`.${baseDomain}`)) {
+      const prefix = targetDomain.slice(0, -(baseDomain.length + 1));
+      el.textContent = `${sub}.${prefix}`;
+    } else if (targetDomain) {
+      el.textContent = `${sub}.${targetDomain}`;
+    } else if (currentHost === "localhost" || currentHost === "127.0.0.1") {
+      el.textContent = `${sub}.localhost`;
+    } else {
+      el.textContent = sub;
+    }
     el.href = resolveServiceUrl(sub, targetDomain, port, "subdomain");
   });
 

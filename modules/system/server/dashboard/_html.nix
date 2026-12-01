@@ -23,6 +23,17 @@
   hidden = dCfg.hiddenServices or [];
   visibleServices = builtins.filter (s: !(builtins.elem s.serviceKey hidden)) servicesList;
   countGroup = grp: builtins.length (builtins.filter (s: (groupForCategory s.category) == grp) visibleServices);
+  baseDomain = serverCfg.domain or "";
+  shortSubLabel = s: let
+    dom = s.domain or "";
+  in
+    if baseDomain != "" && dom == baseDomain
+    then s.subdomain
+    else if baseDomain != "" && lib.hasSuffix ".${baseDomain}" dom
+    then "${s.subdomain}.${lib.removeSuffix ".${baseDomain}" dom}"
+    else if dom != ""
+    then "${s.subdomain}.${dom}"
+    else s.subdomain;
 
   indexHtml = pkgs.writeTextDir "index.html" ''
     <!DOCTYPE html>
@@ -34,7 +45,7 @@
       <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cba6f7'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
       <link rel="stylesheet" href="style.css">
     </head>
-    <body>
+    <body data-base-domain="${baseDomain}">
       <div class="container">
         <header>
           <div class="brand">
@@ -176,7 +187,7 @@
             </a>
             <div class="links-row">
               <a href="http://${s.subdomain}.${hostName}" class="pill-link" data-subdomain-pill="${s.subdomain}" data-target-domain="${s.domain or ""}" data-port="${toString s.port}" title="Subdomain aufrufen">
-                ${s.subdomain}.${hostName}
+                ${shortSubLabel s}
               </a>
               <button type="button" class="pill-copy" data-copy-url="${s.subdomain}" title="URL in Zwischenablage kopieren" aria-label="URL kopieren">Kopieren</button>
               <a href="http://${hostName}:${toString s.port}" class="pill-info" data-port-pill="${toString s.port}" title="Direkt über Port aufrufen">
