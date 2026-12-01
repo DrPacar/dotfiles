@@ -25,6 +25,8 @@ HAS_POSTGRES="${HAS_POSTGRES:-0}"
 HAS_SAMBA="${HAS_SAMBA:-0}"
 HAS_UPTIME_KUMA="${HAS_UPTIME_KUMA:-0}"
 HAS_CADDY="${HAS_CADDY:-0}"
+HAS_DASHBOARD="${HAS_DASHBOARD:-0}"
+DASHBOARD_API_PORT="${DASHBOARD_API_PORT:-9095}"
 HAS_SHARES="${HAS_SHARES:-0}"
 CHECK_STORAGE_PATHS="${CHECK_STORAGE_PATHS:-/}"
 
@@ -56,6 +58,7 @@ Runs all enabled server health checks in sequence:
   - samba check        (if enabled)
   - uptime-kuma check  (if enabled)
   - caddy check        (if enabled)
+  - dashboard check    (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -240,6 +243,17 @@ fi
 
 if [ "$HAS_CADDY" = "1" ]; then
 	run_suite "caddy check" caddy-ctl check
+fi
+
+if [ "$HAS_DASHBOARD" = "1" ]; then
+	check_dashboard() {
+		systemctl is-active --quiet server-dashboard-api.service || return 1
+		local body
+		body=$(curl -fsS -m 5 "http://127.0.0.1:${DASHBOARD_API_PORT}/api/stats" || true)
+		printf '%s' "$body" | grep -q '"system"' || return 1
+		echo "[PASS] Dashboard telemetry API healthy (port ${DASHBOARD_API_PORT})"
+	}
+	run_suite "dashboard check" check_dashboard
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then
