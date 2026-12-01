@@ -26,16 +26,21 @@ check_health() {
 		return 1
 	fi
 
-	if ! pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -U postgres -d postgres -t 5 -q; then
-		echo "[FAIL] PostgreSQL not accepting connections at ${PG_SOCKET_DIR}:${PG_PORT}" >&2
-		return 1
-	fi
-
 	if [ "$(id -u)" -eq 0 ]; then
+		if ! runuser -u postgres -- pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -U postgres -d postgres -t 5 -q; then
+			echo "[FAIL] PostgreSQL not accepting connections at ${PG_SOCKET_DIR}:${PG_PORT}" >&2
+			return 1
+		fi
+
 		local probe
 		probe=$(run_psql -At -c "SELECT 1;" 2>/dev/null || true)
 		if [ "$probe" != "1" ]; then
 			echo "[FAIL] PostgreSQL SQL query probe failed" >&2
+			return 1
+		fi
+	else
+		if ! pg_isready -h 127.0.0.1 -p "$PG_PORT" -t 5 -q; then
+			echo "[FAIL] PostgreSQL not accepting connections on 127.0.0.1:${PG_PORT}" >&2
 			return 1
 		fi
 	fi
