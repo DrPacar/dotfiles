@@ -43,9 +43,10 @@ def format_speed(bytes_per_sec: float) -> str:
 class MetricsCollector:
     """Collects host hardware telemetry, network throughput, and service reachability."""
 
-    def __init__(self, services_map: dict[str, int], storage_paths: list[str]):
+    def __init__(self, services_map: dict[str, int], storage_paths: list[str], infra_specs: list[dict]):
         self.services_map = services_map
         self.storage_paths = storage_paths or ["/"]
+        self.infra_specs = infra_specs or []
         self.lock = threading.Lock()
 
         self.rx_rate = 0.0
@@ -56,6 +57,7 @@ class MetricsCollector:
         self.last_time = time.monotonic()
 
         self.service_statuses, self.service_latencies = self._check_services()
+        self.infra_statuses = self._check_infra()
         self.system_stats = self._read_system_stats()
         self.storage_stats = self._read_storage_stats()
 
@@ -231,6 +233,43 @@ class MetricsCollector:
                 latencies[name] = None
         return statuses, latencies
 
+    def _check_infra(self) -> list[dict]:
+        """Probe enabled headless infrastructure services and VPN/mesh interfaces."""
+        results: list[dict] = []
+        for item in self.infra_specs:
+            key = item.get("key", "")
+            label = item.get("label", key)
+            kind = item.get("type", "")
+            ok = False
+            if kind == "tcp":
+                port = item.get("port")
+                if port:
+                    try:
+                        with socket.create_connection(("127.0.0.1", int(port)), timeout=0.25):
+                            ok = True
+                    except Exception:
+                        ok = False
+            elif kind == "iface":
+                iface = item.get("iface", "")
+                if iface:
+                    carrier_path = f"/sys/class/net/{iface}/carrier"
+                    state_path = f"/sys/class/net/{iface}/operstate"
+                    try:
+                        if os.path.exists(carrier_path):
+                            with open(carrier_path, "r", encoding="utf-8") as cf:
+                                ok = cf.read().strip() == "1"
+                        elif os.path.exists(state_path):
+                            with open(state_path, "r", encoding="utf-8") as sf:
+                                ok = sf.read().strip() in ("up", "unknown")
+                    except Exception:
+                        ok = False
+            results.append({
+                "key": key,
+                "label": label,
+                "status": "online" if ok else "offline",
+            })
+        return results
+
     def _sampling_loop(self) -> None:
         """Periodic background loop updating bandwidth, CPU, system stats, and services."""
         tick = 0
@@ -265,10 +304,12 @@ class MetricsCollector:
             tick += 1
             if tick % 2 == 0:
                 statuses, latencies = self._check_services()
+                infra = self._check_infra()
                 sys_stats = self._read_system_stats()
                 with self.lock:
                     self.service_statuses = statuses
                     self.service_latencies = latencies
+                    self.infra_statuses = infra
                     self.system_stats = sys_stats
 
             if tick >= 15:
@@ -293,6 +334,7 @@ class MetricsCollector:
                 "storage": list(self.storage_stats),
                 "services": dict(self.service_statuses),
                 "latencies": dict(self.service_latencies),
+                "infra": list(self.infra_statuses),
                 "summary": {
                     "online": online_svcs,
                     "total": total_svcs,
@@ -343,6 +385,12 @@ def parse_args() -> argparse.Namespace:
         default='["/"]',
         help="JSON array of storage paths to monitor",
     )
+    parser.add_argument(
+        "--infra",
+        type=str,
+        default="[]",
+        help="JSON array of headless infrastructure checks",
+    )
     return parser.parse_args()
 
 
@@ -360,7 +408,13 @@ def main() -> int:
         logger.error("Failed to parse --paths JSON: %s", exc)
         storage_paths = ["/"]
 
-    collector = MetricsCollector(services_map, storage_paths)
+    try:
+        infra_specs = json.loads(args.infra)
+    except json.JSONDecodeError as exc:
+        logger.error("Failed to parse --infra JSON: %s", exc)
+        infra_specs = []
+
+    collector = MetricsCollector(services_map, storage_paths, infra_specs)
     StatsHandler.collector = collector
 
     server_address = (args.bind, args.port)
