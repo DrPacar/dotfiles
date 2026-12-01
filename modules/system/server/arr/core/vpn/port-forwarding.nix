@@ -44,7 +44,10 @@ in {
         WEBUI_HOST = namespaceAddress;
         WEBUI_PORT = toString cfg.qbittorrent.webuiPort;
         WEBUI_USER = cfg.qbittorrent.username;
-        PASS_FILE = config.sops.secrets.services_password.path;
+        PASS_FILE =
+          if cfg.adminPasswordFile != null
+          then toString cfg.adminPasswordFile
+          else "";
         GATEWAY =
           if cfg.vpn.portForwarding.gateway != null
           then cfg.vpn.portForwarding.gateway

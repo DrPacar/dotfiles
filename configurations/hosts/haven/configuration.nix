@@ -25,12 +25,17 @@
     enable = true;
     networks."10-lan" = {
       matchConfig.Name = "eno1";
+      address = ["192.168.0.2/24"];
+      routes = [
+        {
+          Gateway = "192.168.0.1";
+          Metric = 100;
+        }
+      ];
       networkConfig = {
-        DHCP = "yes";
+        DHCP = "no";
+        IPv6AcceptRA = true;
         IgnoreCarrierLoss = "3s";
-      };
-      dhcpV4Config = {
-        RouteMetric = 100;
       };
     };
     wait-online.extraArgs = ["--interface=eno1"];
@@ -95,14 +100,19 @@
     };
   };
 
-  # Reduce wakeups and enable audio power saving
+  # Reduce wakeups and enable audio power saving (keep default 5s dirty writeback to limit power-loss risk)
   boot.kernel.sysctl = {
     "kernel.nmi_watchdog" = 0;
-    "vm.dirty_writeback_centisecs" = 1500;
   };
   boot.extraModprobeConfig = ''
     options snd_hda_intel power_save=1
   '';
+
+  # Bound systemd journal disk consumption
+  services.journald.settings.Journal = {
+    SystemMaxUse = "500M";
+    MaxRetentionSec = "1month";
+  };
 
   system.stateVersion = "24.05";
 }

@@ -71,5 +71,37 @@ in {
       default = true;
       description = "Install 'ntfy-ctl' and 'ntfy-send' CLI utilities in environment.systemPackages.";
     };
+
+    resources = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on ntfy-sh.service.";
+      };
+
+      cpuWeight = mkOption {
+        type = types.ints.between 1 10000;
+        default = 50;
+        description = "Systemd CPUWeight for ntfy-sh.service.";
+      };
+
+      ioWeight = mkOption {
+        type = types.ints.between 1 10000;
+        default = 50;
+        description = "Systemd IOWeight for ntfy-sh.service.";
+      };
+
+      memoryHigh = mkOption {
+        type = types.str;
+        default = "192M";
+        description = "Systemd MemoryHigh throttle threshold for ntfy-sh.service.";
+      };
+
+      memoryMax = mkOption {
+        type = types.str;
+        default = "256M";
+        description = "Systemd MemoryMax hard ceiling for ntfy-sh.service.";
+      };
+    };
   };
 }

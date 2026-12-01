@@ -14,7 +14,7 @@
     runtimeInputs = [pkgs.python3];
     text = ''
       exec python3 ${./scripts/qbittorrent-sync.py} \
-        --pass-file "${config.sops.secrets.services_password.path}" \
+        --pass-file "${toString cfg.adminPasswordFile}" \
         --group "${cfg.mediaGroup}"
     '';
   };
@@ -49,8 +49,8 @@ in {
         message = "arr.qbittorrent: maxUploads must be 0 (unlimited) or greater than or equal to maxUploadsPerTorrent.";
       }
       {
-        assertion = config.sops.secrets ? services_password;
-        message = "arr.qbittorrent: config.sops.secrets.services_password must be defined in your secrets file.";
+        assertion = cfg.adminPasswordFile != null;
+        message = "arr.qbittorrent: arr.adminPasswordFile (or config.sops.secrets.${cfg.adminPasswordSecretName}) must be defined.";
       }
     ];
 
@@ -60,7 +60,7 @@ in {
       allowedUDPPorts = [cfg.qbittorrent.bitTorrentPort];
     };
 
-    sops.secrets.services_password.restartUnits = [
+    sops.secrets.${cfg.adminPasswordSecretName}.restartUnits = [
       "qbittorrent.service"
       "sonarr-downloadclients.service"
       "radarr-downloadclients.service"
@@ -73,7 +73,7 @@ in {
       enable = true;
       inherit (cfg.qbittorrent) webuiPort;
       downloadsDir = mkForce "${cfg.dataDir}/torrents";
-      password = secretRef config.sops.secrets.services_password.path;
+      password = secretRef (toString cfg.adminPasswordFile);
       vpn = {
         inherit (cfg.vpn) enable namespace;
       };

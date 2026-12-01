@@ -181,8 +181,9 @@ in {
       restartUnits = ["adguardhome-admin-sync.service" "adguardhome.service"];
     };
 
-    # Keep independent host fallback resolvers when ignoring router DHCP DNS
-    networking.nameservers = mkDefault ["1.1.1.1" "1.0.0.1"];
+    # Use local AdGuardHome resolver as primary host nameserver so direct /etc/resolv.conf
+    # readers also get split-DNS rewrites and ad-blocking ahead of VPN DNS fallbacks.
+    networking.nameservers = mkDefault ["127.0.0.1"];
 
     # Open DNS port 53 (TCP & UDP) for LAN and Tailscale clients
     networking.firewall.allowedTCPPorts = [53];
