@@ -17,6 +17,7 @@
       cpuWeight = cfg.resources.cpuWeight;
       ioWeight = cfg.resources.ioWeight;
       memoryHigh = cfg.resources.memoryHigh;
+      memoryMax = cfg.resources.memoryMax;
     };
     backup = {
       enable = cfg.backup.enable;
@@ -75,7 +76,10 @@
       flaresolverr = {
         enable = cfg.flaresolverr.enable;
         port = cfg.flaresolverr.port;
-        subdomain = cfg.flaresolverr.subdomain;
+        subdomain =
+          if cfg.flaresolverr.expose
+          then cfg.flaresolverr.subdomain
+          else null;
         unit = "flaresolverr.service";
       };
       recyclarr = {

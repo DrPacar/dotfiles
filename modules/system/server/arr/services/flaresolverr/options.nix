@@ -23,7 +23,16 @@ in {
     subdomain = mkOption {
       type = types.str;
       default = "flaresolverr";
-      description = "Subdomain name for FlareSolverr reverse proxy routing.";
+      description = "Subdomain name for FlareSolverr reverse proxy routing when expose = true.";
+    };
+
+    expose = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Whether to expose FlareSolverr via the Caddy reverse proxy and dashboard.
+        Keep false in production because FlareSolverr has no authentication and is only used locally by Prowlarr.
+      '';
     };
 
     disableMedia = mkOption {

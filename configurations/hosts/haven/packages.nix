@@ -116,6 +116,11 @@
       dataDir = "/arr_data";
       mediaGid = 169;
 
+      resources = {
+        memoryHigh = "6G";
+        memoryMax = "8G";
+      };
+
       jellyfin = {
         hardwareAcceleration = "vaapi";
         device = "/dev/dri/renderD128";
