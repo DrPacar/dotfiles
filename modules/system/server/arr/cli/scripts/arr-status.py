@@ -290,6 +290,7 @@ def build_status_dict(config):
         "cpu_weight": slice_props.get("CPUWeight") or config.get("resources", {}).get("cpuWeight", 50),
         "io_weight": slice_props.get("IOWeight") or config.get("resources", {}).get("ioWeight", 50),
         "memory_high": config.get("resources", {}).get("memoryHigh", "75%"),
+        "memory_max": config.get("resources", {}).get("memoryMax"),
         "memory_bytes": slice_mem,
     }
 
@@ -466,7 +467,10 @@ def render_rich_ui(console, data):
         s_color = "green" if slice_data["active_state"] == "active" else "dim"
         s_mem = format_bytes(slice_data["memory_bytes"]) if slice_data["memory_bytes"] else "0 B"
         slice_text.append(f"Status:      [{s_color}]● {slice_data['active_state'].upper()}[/{s_color}] (arr.slice)\n")
-        slice_text.append(f"Total RAM:   [bold cyan]{s_mem}[/bold cyan] (Throttle limit: {slice_data['memory_high']})\n")
+        mem_bounds = f"Throttle limit: {slice_data['memory_high']}"
+        if slice_data.get("memory_max"):
+            mem_bounds += f"  •  Max: {slice_data['memory_max']}"
+        slice_text.append(f"Total RAM:   [bold cyan]{s_mem}[/bold cyan] ({mem_bounds})\n")
         slice_text.append(f"Priority:    CPUWeight=[bold]{slice_data['cpu_weight']}[/bold]  •  IOWeight=[bold]{slice_data['io_weight']}[/bold] (Desktop protected)")
     else:
         slice_text.append("Resource Management: [dim]Disabled (services run in system.slice)[/dim]")

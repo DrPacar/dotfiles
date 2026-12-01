@@ -114,5 +114,22 @@
     MaxRetentionSec = "1month";
   };
 
+  # Early OOM guardrail against combined multi-slice peaks triggering ZRAM thrashing
+  services.earlyoom = {
+    enable = true;
+    freeMemThreshold = 5;
+    freeMemKillThreshold = 2;
+    freeSwapThreshold = 10;
+    freeSwapKillThreshold = 5;
+    reportInterval = 0;
+    extraArgs = [
+      "-g"
+      "--avoid"
+      "^(sshd|sshd-session|systemd|systemd-journal|systemd-network|systemd-resolve|systemd-logind|dbus-broker|\\.tailscaled-wra|AdGuardHome|\\.postgres-wrapp|caddy|vaultwarden|beszel-hub|beszel-agent|ntfy|smbd|\\.wsdd-wrapped|smartd)$"
+      "--prefer"
+      "^(chromium|chrome_crashpad|Xvfb|ffmpeg|tesseract)$"
+    ];
+  };
+
   system.stateVersion = "24.05";
 }
