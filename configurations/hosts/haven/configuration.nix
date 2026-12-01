@@ -56,12 +56,17 @@
     scsiLinkPolicy = "med_power_with_dipm";
   };
 
-  # Exclude eno1 from PCI runtime power management after powertop --auto-tune
+  # Exclude eno1 and NVMe controllers from PCI runtime PM after powertop --auto-tune
   systemd.services.powertop.serviceConfig.ExecStartPost = [
-    (pkgs.writeShellScript "powertop-keep-eno1-awake" ''
+    (pkgs.writeShellScript "powertop-keep-critical-awake" ''
       if [ -w /sys/class/net/eno1/device/power/control ]; then
         echo on > /sys/class/net/eno1/device/power/control
       fi
+      for f in /sys/class/nvme/*/device/power/control; do
+        if [ -w "$f" ]; then
+          echo on > "$f"
+        fi
+      done
     '')
   ];
 
@@ -125,7 +130,7 @@
     extraArgs = [
       "-g"
       "--avoid"
-      "^(sshd|sshd-session|systemd|systemd-journal|systemd-network|systemd-resolve|systemd-logind|dbus-broker|\\.tailscaled-wra|AdGuardHome|\\.postgres-wrapp|caddy|vaultwarden|beszel-hub|beszel-agent|ntfy|smbd|\\.wsdd-wrapped|smartd)$"
+      "^(sshd|sshd-session|systemd|systemd-journal|systemd-network|systemd-resolve|systemd-logind|dbus-broker|[.]tailscaled-wra|AdGuardHome|[.]postgres-wrapp|caddy|vaultwarden|beszel-hub|beszel-agent|ntfy|smbd|[.]wsdd-wrapped|smartd)$"
       "--prefer"
       "^(chromium|chrome_crashpad|Xvfb|ffmpeg|tesseract)$"
     ];
