@@ -1,45 +1,35 @@
 keys:
-  # Personal admin key (~/.config/sops/age/keys.txt) for editing all secret files
-  - &admin_luka age10prhv52mfvww59k39pus4kg32p483d0tc5dra9uwmc6un726deeqxufltw
-
-  # Machine-specific SSH host keys (/etc/ssh/ssh_host_ed25519_key) and dedicated host keys
-  - &host_haven age1c682uzpdwmt2zy3z87n3krjmn9eh9298h9ya8zvve6u0dfpq2szq4zjzvd
-  - &host_lighthouse age1rxpeu92jdsmp4t3up4uj4q9p9ru52pehnx4vxl7dq5y9vs6g4v0qg2y3un
-  - &host_raindrop age1wky882jhc8ufek7ukrysznqg3fpadf22lzkgmq67le9d9t25sc2qd524lp
+  - &lighthouse age10prhv52mfvww59k39pus4kg32p483d0tc5dra9uwmc6un726deeqxufltw
+  - &raindrop age1wky882jhc8ufek7ukrysznqg3fpadf22lzkgmq67le9d9t25sc2qd524lp
+  - &haven age10prhv52mfvww59k39pus4kg32p483d0tc5dra9uwmc6un726deeqxufltw
 
 creation_rules:
-  # Shared secrets needed across all machines
   - path_regex: secrets/common/.*\.yaml$
     key_groups:
       - age:
-          - *admin_luka
-          - *host_haven
-          - *host_lighthouse
-          - *host_raindrop
+          - *lighthouse
+          - *raindrop
+          - *haven
 
-  # Haven server secrets (only admin + haven SSH host key)
   - path_regex: secrets/hosts/haven/.*\.yaml$
     key_groups:
       - age:
-          - *admin_luka
-          - *host_haven
+          - *haven
+          - *lighthouse
 
-  # Lighthouse secrets (only admin + lighthouse)
   - path_regex: secrets/hosts/lighthouse/.*\.yaml$
     key_groups:
       - age:
-          - *admin_luka
-          - *host_lighthouse
+          - *lighthouse
 
-  # Raindrop secrets (only admin + raindrop)
   - path_regex: secrets/hosts/raindrop/.*\.yaml$
     key_groups:
       - age:
-          - *admin_luka
-          - *host_raindrop
+          - *raindrop
 
-  # Fallback for any other secret file
   - path_regex: secrets/.*\.yaml$
     key_groups:
       - age:
-          - *admin_luka
+          - *lighthouse
+          - *raindrop
+          - *haven
