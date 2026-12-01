@@ -1,0 +1,257 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (lib) mkIf mkMerge;
+  cfg = config.server;
+  cCfg = cfg.caddy;
+  cd = import ./_lib.nix {inherit config lib pkgs;};
+
+  plainSubdomainDomains =
+    [
+      cd.hostName
+      "${cd.hostName}.local"
+    ]
+    ++ lib.optional (cd.tailscaleFqdn != null) cd.tailscaleFqdn;
+
+  mkPlainSubdomainVhost = s: let
+    allSubNames = lib.unique ([s.subdomain] ++ (s.aliases or []));
+    hostsList = lib.flatten (map (sub: map (d: cd.mkHttpHost "${sub}.${d}") plainSubdomainDomains) allSubNames);
+    vhostKey = lib.concatStringsSep ", " hostsList;
+  in {
+    "${vhostKey}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat s.subdomain);
+      extraConfig = cd.mkProxyExtraConfig {
+        inherit (s) port;
+        isHttps = false;
+      };
+    };
+  };
+
+  plainSubdomainVhosts = lib.foldl' lib.mergeAttrs {} (map mkPlainSubdomainVhost cd.servicesList);
+
+  plainDashboardVhost = let
+    dashboardHostsList = lib.unique (
+      [
+        (cd.mkHttpHost "localhost")
+        (cd.mkHttpHost "127.0.0.1")
+        (cd.mkHttpHost cd.hostName)
+        (cd.mkHttpHost "${cd.hostName}.local")
+      ]
+      ++ map cd.mkHttpHost cCfg.extraLocalHosts
+      ++ lib.optional ((cfg.adguard.lanIp or null) != null) (cd.mkHttpHost cfg.adguard.lanIp)
+      ++ lib.optional ((cfg.adguard.tailscaleIp or null) != null) (cd.mkHttpHost cfg.adguard.tailscaleIp)
+    );
+    vhostKey = lib.concatStringsSep ", " dashboardHostsList;
+  in {
+    "${vhostKey}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "dashboard");
+      extraConfig = cd.mkDashboardExtraConfig {isHttps = false;};
+    };
+  };
+
+  tailscaleHttpsVhost = mkIf (cd.tailscaleFqdn != null) {
+    "https://${cd.tailscaleFqdn}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "dashboard-tailscale");
+      extraConfig = cd.mkDashboardExtraConfig {
+        tlsLine = ''
+          tls {
+            get_certificate tailscale
+          }'';
+        isHttps = true;
+      };
+    };
+  };
+
+  tailscaleHttpRedirectVhost = mkIf (cd.tailscaleFqdn != null) {
+    "http://${cd.tailscaleFqdn}${cd.portSuffix}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "tailscale-http-redir");
+      extraConfig = ''
+        redir https://${cd.tailscaleFqdn}{uri} permanent
+      '';
+    };
+  };
+
+  customDomainHttpsVhost = mkIf (cd.customDomain != null) {
+    "https://${cd.customDomain}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "dashboard-https");
+      extraConfig = cd.mkDashboardExtraConfig {
+        tlsLine = "tls /var/lib/acme/${cd.customDomain}/cert.pem /var/lib/acme/${cd.customDomain}/key.pem";
+        isHttps = true;
+      };
+    };
+  };
+
+  customDomainHttpRedirectVhost = mkIf (cd.customDomain != null) {
+    "http://${cd.customDomain}${cd.portSuffix}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "dashboard-http-redir");
+      extraConfig = ''
+        redir https://${cd.customDomain}{uri} permanent
+      '';
+    };
+  };
+
+  arrDomainHttpsVhost = mkIf (cd.customDomain != null && cd.arrDomain != null && cd.arrDomain != cd.customDomain) {
+    "https://${cd.arrDomain}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "arr-domain-https");
+      extraConfig = ''
+        tls /var/lib/acme/${cd.arrDomain}/cert.pem /var/lib/acme/${cd.arrDomain}/key.pem
+        redir https://${cd.customDomain}{uri} permanent
+      '';
+    };
+    "http://${cd.arrDomain}${cd.portSuffix}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "arr-domain-http-redir");
+      extraConfig = ''
+        redir https://${cd.arrDomain}{uri} permanent
+      '';
+    };
+  };
+
+  mkCustomDomainSubVhost = s: let
+    targetDomain = s.domain or cd.customDomain;
+    allSubNames = lib.unique ([s.subdomain] ++ (s.aliases or []));
+    httpsHosts = map (sub: "https://${sub}.${targetDomain}") allSubNames;
+    httpHosts = map (sub: "http://${sub}.${targetDomain}${cd.portSuffix}") allSubNames;
+    httpsKey = lib.concatStringsSep ", " httpsHosts;
+    httpKey = lib.concatStringsSep ", " httpHosts;
+  in {
+    "${httpsKey}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "${s.subdomain}-https");
+      extraConfig = cd.mkProxyExtraConfig {
+        inherit (s) port;
+        tlsLine = "tls /var/lib/acme/${targetDomain}/cert.pem /var/lib/acme/${targetDomain}/key.pem";
+        isHttps = true;
+      };
+    };
+    "${httpKey}" = {
+      logFormat = lib.mkForce (cd.mkLogFormat "${s.subdomain}-http-redir");
+      extraConfig = ''
+        redir https://${lib.head allSubNames}.${targetDomain}{uri} permanent
+      '';
+    };
+  };
+
+  customDomainSubdomainVhosts = mkIf (cd.customDomain != null) (
+    lib.foldl' lib.mergeAttrs {} (map mkCustomDomainSubVhost cd.servicesList)
+  );
+
+  watchdogScript = pkgs.writeShellApplication {
+    name = "caddy-watchdog";
+    runtimeInputs = with pkgs; [
+      systemd
+      curl
+      coreutils
+    ];
+    runtimeEnv =
+      cd.commonEnv
+      // {
+        FAILURE_THRESHOLD = toString cCfg.watchdog.failureThreshold;
+        NOTIFY_BIN = cd.notifyBin;
+      };
+    text = builtins.readFile ./scripts/watchdog.sh;
+  };
+in {
+  config = mkIf (cfg.enable && cCfg.enable) {
+    assertions = [
+      {
+        assertion = cd.customDomain == null || (cCfg.acmeEmail != null && cCfg.acmeEmail != "");
+        message = "server.caddy: 'acmeEmail' must be configured when 'server.domain' is set.";
+      }
+    ];
+
+    # ACME automated wildcard certificate generation via Name.com DNS-01 API
+    security.acme = mkIf (cd.customDomain != null) {
+      acceptTerms = true;
+      defaults.email = cCfg.acmeEmail;
+      certs = lib.genAttrs cd.acmeDomains (certDomain: {
+        domain = certDomain;
+        extraDomainNames = ["*.${certDomain}"];
+        dnsProvider = "namedotcom";
+        dnsResolver = "1.1.1.1:53";
+        environmentFile = config.sops.secrets.namecom_env.path;
+        group = "caddy";
+        reloadServices = ["caddy.service"];
+      });
+    };
+
+    sops.secrets.namecom_env = mkIf (cd.customDomain != null) {
+      owner = "acme";
+      group = "acme";
+      mode = "0400";
+    };
+
+    services.tailscale.permitCertUid = mkIf cd.tsEnabled (lib.mkDefault "caddy");
+    users.users.caddy.extraGroups = lib.optional (cd.customDomain != null) "acme";
+
+    services.caddy = {
+      enable = true;
+      logFormat = ''
+        level ${cCfg.logging.level}
+      '';
+      globalConfig = ''
+        auto_https off
+        servers {
+          protocols ${lib.concatStringsSep " " cCfg.protocols}
+          timeouts {
+            read_header ${cCfg.timeouts.readHeader}
+            idle ${cCfg.timeouts.idle}
+          }
+          trusted_proxies static private_ranges
+        }
+      '';
+      virtualHosts = mkMerge [
+        plainDashboardVhost
+        tailscaleHttpsVhost
+        tailscaleHttpRedirectVhost
+        customDomainHttpsVhost
+        customDomainHttpRedirectVhost
+        arrDomainHttpsVhost
+        plainSubdomainVhosts
+        customDomainSubdomainVhosts
+      ];
+    };
+
+    systemd.services = lib.mkMerge [
+      {
+        caddy = {
+          after =
+            (lib.optional cd.tsEnabled "tailscaled.service")
+            ++ map (d: "acme-${d}.service") cd.acmeDomains;
+          wants =
+            (lib.optional cd.tsEnabled "tailscaled.service")
+            ++ map (d: "acme-${d}.service") cd.acmeDomains;
+          serviceConfig = mkIf cCfg.resources.enable {
+            CPUWeight = cCfg.resources.cpuWeight;
+            IOWeight = cCfg.resources.ioWeight;
+            MemoryHigh = cCfg.resources.memoryHigh;
+            MemoryMax = cCfg.resources.memoryMax;
+            LimitNOFILE = cCfg.resources.limitNoFile;
+          };
+        };
+      }
+      (mkIf cCfg.watchdog.enable {
+        caddy-watchdog = {
+          description = "Health check and auto-recovery for Caddy";
+          serviceConfig = {
+            Type = "oneshot";
+            RuntimeDirectory = "caddy-watchdog";
+            RuntimeDirectoryPreserve = "yes";
+            ExecStart = "${watchdogScript}/bin/caddy-watchdog";
+          };
+        };
+      })
+    ];
+
+    systemd.timers.caddy-watchdog = mkIf cCfg.watchdog.enable {
+      description = "Timer for Caddy health check";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnBootSec = "2m";
+        OnUnitActiveSec = cCfg.watchdog.interval;
+        RandomizedDelaySec = "10s";
+      };
+    };
+  };
+}
