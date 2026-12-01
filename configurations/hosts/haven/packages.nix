@@ -56,6 +56,7 @@
 
     openssh = {
       enable = true;
+      allowedInterfaces = ["eno1" "tailscale0"];
     };
 
     samba = {
