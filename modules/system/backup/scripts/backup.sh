@@ -255,6 +255,34 @@ logs)
 	exec journalctl -u "restic-backups-central*" -u "restic-server-prune*" -f
 	;;
 
+health)
+	if [ "${RESTIC_CLIENT_ENABLED:-0}" = "1" ]; then
+		if ! systemctl is-active --quiet restic-backups-central.timer; then
+			echo "[FAIL] restic-backups-central.timer is not active" >&2
+			exit 1
+		fi
+		if systemctl is-failed --quiet restic-backups-central.service; then
+			echo "[FAIL] restic-backups-central.service failed on last run" >&2
+			exit 1
+		fi
+		if [ "$(id -u)" -eq 0 ] && [ -n "${RESTIC_LOCAL_REPO:-}" ]; then
+			if [ ! -f "${RESTIC_LOCAL_REPO}/config" ]; then
+				echo "[FAIL] Local Restic repository missing or uninitialized: ${RESTIC_LOCAL_REPO}" >&2
+				exit 1
+			fi
+		fi
+	fi
+
+	if [ "${RESTIC_SERVER_ENABLED:-0}" = "1" ]; then
+		if ! systemctl is-active --quiet restic-rest-server.service; then
+			echo "[FAIL] restic-rest-server.service is not active" >&2
+			exit 1
+		fi
+	fi
+
+	echo "[PASS] Restic backup timers and last job state are healthy"
+	;;
+
 help | --help | -h)
 	echo "=========================================="
 	echo " Restic Backup Management CLI"
@@ -265,7 +293,8 @@ help | --help | -h)
 	echo "Commands:"
 	echo "  now, run, start       Start backup job immediately in foreground"
 	echo "  snapshots, list, ls   List existing snapshots in repository"
-	echo "  status                Show status of backup timers, server repos, and executions"
+	echo "  status                Show status of backup timers, server repos, and executions
+  health                Fast health check of timers, last job state, and repo presence"
 	echo "  mount [<path>]        Mount repository as virtual filesystem (default: /mnt/backup-restore)"
 	echo "  umount [<path>]       Unmount previously mounted repository"
 	echo "  check [--deep]        Verify repository integrity (use --deep for 10% data chunk check)"

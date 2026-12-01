@@ -54,6 +54,10 @@
       enable = true;
     };
 
+    smartd = {
+      enable = true;
+    };
+
     caddy = {
       acmeEmail = "lukapacar06@gmail.com";
     };
@@ -244,6 +248,7 @@
         ];
       };
       paths = [
+        "/data" # Shared data & paperless inbox
         "/var/backup/vaultwarden" # Atomic SQLite snapshot + RSA key (dumped at 03:30)
         "/var/lib/immich" # Immich original photos & videos
         "/var/lib/paperless/media" # Paperless archived PDFs & originals

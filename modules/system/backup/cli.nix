@@ -24,6 +24,11 @@
         then "1"
         else "0"
       }"
+      export RESTIC_CLIENT_ENABLED="${
+        if cfg.client.enable
+        then "1"
+        else "0"
+      }"
       export RESTIC_SERVER_DATA_DIR="''${RESTIC_SERVER_DATA_DIR:-${cfg.server.dataDir}}"
       export RESTIC_LOCAL_REPO="''${RESTIC_LOCAL_REPO:-${
         if !cfg.server.enable && cfg.client.enable && cfg.client.repository != null && lib.hasPrefix "/" cfg.client.repository
