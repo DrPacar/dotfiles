@@ -32,6 +32,13 @@ in {
       description = "Additional filesystem paths displayed in the dashboard storage telemetry bar ('/' and configured data directories are included automatically and deduplicated by block device).";
     };
 
+    hiddenServices = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["flaresolverr"];
+      description = "Optional list of serviceKey names to exclude from dashboard UI cards while keeping reverse-proxy routing active.";
+    };
+
     resources = {
       enable = mkEnableOption "systemd cgroup limits for server-dashboard-api" // {default = true;};
 

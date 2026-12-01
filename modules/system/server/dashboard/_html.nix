@@ -6,7 +6,7 @@
   servicesList,
 }: let
   serverCfg = config.server;
-  arrCfg = config.server.arr or {};
+  dCfg = serverCfg.dashboard;
 
   displayTitle =
     if serverCfg.domain != null
@@ -19,6 +19,10 @@
     else if builtins.elem cat ["Fotos & Medien" "Dokumente & Archiv"]
     then "Cloud & Daten"
     else "Medien & Arr";
+
+  hidden = dCfg.hiddenServices or [];
+  visibleServices = builtins.filter (s: !(builtins.elem s.serviceKey hidden)) servicesList;
+  countGroup = grp: builtins.length (builtins.filter (s: (groupForCategory s.category) == grp) visibleServices);
 
   indexHtml = pkgs.writeTextDir "index.html" ''
     <!DOCTYPE html>
@@ -47,30 +51,11 @@
     }</p>
           </div>
           <div class="header-meta">
-            <div class="badge" id="healthSummaryBadge" title="Gesamtstatus aller erkannten Dienste">
+            <div class="badge" id="healthSummaryBadge" title="Gesamtstatus aller aktiven Web-Dienste">
               <span class="badge-dot" id="healthSummaryDot"></span>
-              <span id="healthSummaryText">${toString (builtins.length servicesList)} Dienste</span>
+              <span id="healthSummaryText">${toString (builtins.length visibleServices)} Dienste</span>
             </div>
-            ${
-      if (serverCfg.adguard.enable or false)
-      then ''
-        <div class="badge" title="AdGuard Home DNS aktiv">
-          <span class="badge-dot dot-green"></span>
-          <span>AdGuard DNS</span>
-        </div>
-      ''
-      else ""
-    }
-            ${
-      if ((arrCfg.enable or false) && (arrCfg.vpn.enable or false))
-      then ''
-        <div class="badge" title="ProtonVPN Tunnel aktiv">
-          <span class="badge-dot dot-green"></span>
-          <span>ProtonVPN</span>
-        </div>
-      ''
-      else ""
-    }
+            <div class="infra-strip" id="infraStrip" aria-label="Infrastruktur-Status"></div>
             <div class="badge" title="Server-Uptime">
               <span class="muted">Uptime</span>
               <span id="uptimeVal" class="mono">--</span>
@@ -89,6 +74,9 @@
               <span class="telemetry-value mono" id="cpuPct">-- %</span>
               <span class="telemetry-sub mono" id="cpuLoad">Load --</span>
             </div>
+            <svg class="sparkline" viewBox="0 0 120 22" preserveAspectRatio="none" aria-hidden="true">
+              <polyline id="cpuSpark" fill="none" stroke="var(--ctp-blue)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points=""/>
+            </svg>
             <div class="progress-track"><div class="progress-fill" id="cpuBar" style="width: 0%"></div></div>
           </div>
 
@@ -100,10 +88,11 @@
             <div class="telemetry-value-row">
               <span class="telemetry-value mono" id="memVal">-- / -- GiB</span>
             </div>
+            <div class="telemetry-spacer"></div>
             <div class="progress-track"><div class="progress-fill" id="memBar" style="width: 0%"></div></div>
           </div>
 
-          <div class="telemetry-card">
+          <div class="telemetry-card" id="diskCard">
             <div class="telemetry-head">
               <span class="telemetry-label">Speicher</span>
               <span class="telemetry-meta mono" id="diskPct">-- %</span>
@@ -112,6 +101,7 @@
               <span class="telemetry-value mono" id="diskVal">-- frei</span>
               <span class="telemetry-sub mono" id="diskTotal">/ -- GiB</span>
             </div>
+            <div class="telemetry-spacer"></div>
             <div class="progress-track"><div class="progress-fill" id="diskBar" style="width: 0%"></div></div>
           </div>
 
@@ -124,6 +114,10 @@
               <span class="net-down">↓ <strong id="netDown">--</strong></span>
               <span class="net-up">↑ <strong id="netUp">--</strong></span>
             </div>
+            <svg class="sparkline" viewBox="0 0 120 22" preserveAspectRatio="none" aria-hidden="true">
+              <polyline id="netDownSpark" fill="none" stroke="var(--ctp-green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points=""/>
+              <polyline id="netUpSpark" fill="none" stroke="var(--ctp-blue)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75" points=""/>
+            </svg>
           </div>
         </section>
 
@@ -134,17 +128,20 @@
           </div>
           <div class="controls-actions">
             <button type="button" class="mode-toggle" id="linkModeToggle" title="Zwischen Subdomain-Routing und Direkt-Port-Links umschalten">
-              Modus: <strong id="linkModeLabel">Auto</strong>
+              Links: <strong id="linkModeLabel">Auto</strong>
+            </button>
+            <button type="button" class="mode-toggle" id="viewModeToggle" title="Zwischen Standard- und Kompaktansicht umschalten">
+              Ansicht: <strong id="viewModeLabel">Standard</strong>
             </button>
           </div>
         </section>
 
         <nav class="filter-tabs" id="filterTabs" aria-label="Kategorien">
-          <button type="button" class="filter-tab active" data-filter="all">Alle</button>
+          <button type="button" class="filter-tab active" data-filter="all">Alle <span class="tab-count">${toString (builtins.length visibleServices)}</span></button>
           <button type="button" class="filter-tab" data-filter="pinned">Favoriten <span class="tab-count" id="pinnedCount">0</span></button>
-          <button type="button" class="filter-tab" data-filter="Cloud & Daten">Cloud &amp; Daten</button>
-          <button type="button" class="filter-tab" data-filter="System & Sicherheit">System &amp; Sicherheit</button>
-          <button type="button" class="filter-tab" data-filter="Medien & Arr">Medien &amp; Arr</button>
+          <button type="button" class="filter-tab" data-filter="Cloud & Daten">Cloud &amp; Daten <span class="tab-count">${toString (countGroup "Cloud & Daten")}</span></button>
+          <button type="button" class="filter-tab" data-filter="System & Sicherheit">System &amp; Sicherheit <span class="tab-count">${toString (countGroup "System & Sicherheit")}</span></button>
+          <button type="button" class="filter-tab" data-filter="Medien & Arr">Medien &amp; Arr <span class="tab-count">${toString (countGroup "Medien & Arr")}</span></button>
           <button type="button" class="filter-tab" data-filter="offline" id="offlineTab" hidden>Offline <span class="tab-count tab-count-alert" id="offlineCount">0</span></button>
         </nav>
 
@@ -170,7 +167,7 @@
             <div class="card-body">
               <div class="card-category">${s.category}</div>
               <h3><a href="http://${s.subdomain}.${hostName}" class="card-title-link" data-subdomain="${s.subdomain}" data-target-domain="${s.domain or ""}" data-port="${toString s.port}">${s.name}</a></h3>
-              <p>${s.desc}</p>
+              <p class="card-desc">${s.desc}</p>
             </div>
           </div>
           <div class="card-actions">
@@ -189,7 +186,7 @@
           </div>
         </article>
       '')
-      servicesList}
+      visibleServices}
         </div>
 
         <div class="empty-state" id="emptyState" hidden>
@@ -197,7 +194,7 @@
         </div>
 
         <footer>
-          <p>${displayTitle} &bull; Verwaltet über NixOS Flake &bull; Caddy Reverse Proxy</p>
+          <p>${displayTitle} &bull; Shortcuts: <kbd>/</kbd> oder <kbd>Strg+K</kbd> Suchen &middot; <kbd>Enter</kbd> Öffnen &middot; <kbd>Esc</kbd> Reset</p>
         </footer>
       </div>
 

@@ -5,6 +5,7 @@
 const STORAGE_KEYS = {
   pins: "dashboard.pinnedServices.v1",
   mode: "dashboard.linkMode.v1",
+  view: "dashboard.compactView.v1",
 };
 
 function loadJson(key, fallback) {
@@ -122,6 +123,31 @@ if (modeToggleBtn) {
   });
 }
 applyLinks();
+
+// View Density Toggle (Standard / Compact)
+let compactView = localStorage.getItem(STORAGE_KEYS.view) === "1";
+const viewToggleBtn = document.getElementById("viewModeToggle");
+const viewModeLabel = document.getElementById("viewModeLabel");
+
+function applyViewMode() {
+  document.body.classList.toggle("compact-mode", compactView);
+  if (viewModeLabel) {
+    viewModeLabel.textContent = compactView ? "Kompakt" : "Standard";
+  }
+}
+
+if (viewToggleBtn) {
+  viewToggleBtn.addEventListener("click", () => {
+    compactView = !compactView;
+    try {
+      localStorage.setItem(STORAGE_KEYS.view, compactView ? "1" : "0");
+    } catch {
+      // Ignore storage failures
+    }
+    applyViewMode();
+  });
+}
+applyViewMode();
 
 // Copy URL buttons
 document.querySelectorAll("[data-copy-url]").forEach((btn) => {
@@ -289,8 +315,58 @@ updateCardOrderAndPins();
 applyFilters();
 
 // -----------------------------------------------------------------------------
-// Live Hardware Telemetry & Service Health Polling
+// Live Hardware Telemetry, Sparklines & Service Health Polling
 // -----------------------------------------------------------------------------
+const SPARK_LEN = 30;
+const cpuHistory = [];
+const downHistory = [];
+const upHistory = [];
+
+function pushSample(arr, val) {
+  arr.push(Math.max(0, Number(val) || 0));
+  if (arr.length > SPARK_LEN) arr.shift();
+}
+
+function renderSparkline(polyId, values, fixedMax = null) {
+  const poly = document.getElementById(polyId);
+  if (!poly || values.length === 0) return;
+  const maxVal = fixedMax !== null ? fixedMax : Math.max(1024, ...values);
+  const w = 120;
+  const h = 22;
+  const pad = 2;
+  const count = values.length;
+  const points = values
+    .map((v, idx) => {
+      const x = count === 1 ? w : (idx / (SPARK_LEN - 1)) * w;
+      const ratio = Math.max(0, Math.min(1, v / maxVal));
+      const y = h - pad - ratio * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  poly.setAttribute("points", points);
+}
+
+function renderInfraStrip(infraList) {
+  const strip = document.getElementById("infraStrip");
+  if (!strip || !Array.isArray(infraList)) return;
+  strip.textContent = "";
+  infraList.forEach((item) => {
+    const pill = document.createElement("div");
+    pill.className = "badge infra-badge";
+    pill.title = `${item.label}: ${item.status === "online" ? "Aktiv" : "Offline"}`;
+
+    const dot = document.createElement("span");
+    dot.className = item.status === "online" ? "badge-dot dot-green" : "badge-dot dot-crit";
+
+    const label = document.createElement("span");
+    label.textContent = item.label;
+
+    pill.appendChild(dot);
+    pill.appendChild(label);
+    strip.appendChild(pill);
+  });
+}
+
 function setBarLevel(barEl, pct) {
   if (!barEl) return;
   const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
@@ -315,15 +391,20 @@ async function updateStats() {
       apiStateEl.style.color = "var(--ctp-green)";
     }
 
-    // Network rates
+    // Network rates + sparkline
     if (data.network) {
       const downEl = document.getElementById("netDown");
       const upEl = document.getElementById("netUp");
       if (downEl) downEl.textContent = data.network.down;
       if (upEl) upEl.textContent = data.network.up;
+      pushSample(downHistory, data.network.raw_down);
+      pushSample(upHistory, data.network.raw_up);
+      const netPeak = Math.max(10240, ...downHistory, ...upHistory);
+      renderSparkline("netDownSpark", downHistory, netPeak);
+      renderSparkline("netUpSpark", upHistory, netPeak);
     }
 
-    // System hardware metrics
+    // System hardware metrics + CPU sparkline
     if (data.system) {
       const sys = data.system;
       const cpuPctEl = document.getElementById("cpuPct");
@@ -337,6 +418,8 @@ async function updateStats() {
       if (cpuTempEl) cpuTempEl.textContent = sys.temp_c !== null && sys.temp_c !== undefined ? `${sys.temp_c.toFixed(1)} °C` : "-- °C";
       if (cpuLoadEl) cpuLoadEl.textContent = `Load ${sys.load_1m.toFixed(2)}`;
       setBarLevel(document.getElementById("cpuBar"), sys.cpu_pct);
+      pushSample(cpuHistory, sys.cpu_pct);
+      renderSparkline("cpuSpark", cpuHistory, 100);
 
       if (memPctEl) memPctEl.textContent = `${sys.mem_pct.toFixed(0)} %`;
       if (memValEl) memValEl.textContent = `${sys.mem_used_gb.toFixed(1)} / ${sys.mem_total_gb.toFixed(1)} GiB`;
@@ -345,16 +428,27 @@ async function updateStats() {
       if (uptimeEl) uptimeEl.textContent = formatUptime(sys.uptime_sec);
     }
 
+    // Headless infrastructure pills
+    if (data.infra) {
+      renderInfraStrip(data.infra);
+    }
+
     // Storage telemetry
     if (Array.isArray(data.storage) && data.storage.length > 0) {
       const primary = data.storage[0];
       const diskPctEl = document.getElementById("diskPct");
       const diskValEl = document.getElementById("diskVal");
       const diskTotalEl = document.getElementById("diskTotal");
+      const diskCard = document.getElementById("diskCard");
 
       if (diskPctEl) diskPctEl.textContent = `${primary.pct.toFixed(0)} %`;
       if (diskValEl) diskValEl.textContent = `${primary.free_gb.toFixed(0)} GiB frei`;
       if (diskTotalEl) diskTotalEl.textContent = `/ ${primary.total_gb.toFixed(0)} GiB (${primary.path})`;
+      if (diskCard) {
+        diskCard.title = data.storage
+          .map((s) => `${s.path}: ${s.used_gb.toFixed(1)} / ${s.total_gb.toFixed(1)} GiB (${s.free_gb.toFixed(1)} GiB frei)`)
+          .join("\n");
+      }
       setBarLevel(document.getElementById("diskBar"), primary.pct);
     }
 
