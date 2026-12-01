@@ -73,7 +73,7 @@
         (mkSecurityHeaderBlock isHttps)
         ''
           handle /api/* {
-            reverse_proxy 127.0.0.1:9095
+            reverse_proxy 127.0.0.1:${toString cfg.dashboard.apiPort}
           }
           handle {
             root * ${dashboardWeb}

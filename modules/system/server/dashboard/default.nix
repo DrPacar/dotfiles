@@ -3,8 +3,9 @@
   lib,
   ...
 }: let
-  inherit (lib) mkIf mkOption types;
+  inherit (lib) mkIf;
   cfg = config.server;
+  dCfg = cfg.dashboard;
 
   hostName = config.networking.hostName;
   tailscaleFqdn =
@@ -12,8 +13,8 @@
     then "${hostName}.${cfg.tailscaleDomain}"
     else null;
 
-  # Only local hostnames should be mapped to 127.0.0.1 in /etc/hosts
-  # Public registered domains (like lukpac.dev) must resolve via real DNS so ACME/Lego can query NS records
+  # Only local hostnames should be mapped to 127.0.0.1 in /etc/hosts.
+  # Public domains resolve via real DNS so ACME DNS-01 queries work normally.
   localBaseDomains =
     [hostName]
     ++ lib.optional (tailscaleFqdn != null) tailscaleFqdn;
@@ -32,34 +33,14 @@
     )
   );
 in {
-  options.server.dashboard = {
-    enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Enable centralized landing page dashboard.";
-    };
-
-    port = mkOption {
-      type = types.port;
-      default = 80;
-      description = "HTTP port on which Caddy listens for the dashboard.";
-    };
-
-    addHostsEntries = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Whether to automatically add /etc/hosts entries mapping all subdomains to 127.0.0.1.";
-    };
-  };
-
-  config = mkIf (cfg.enable && cfg.dashboard.enable) {
+  config = mkIf (cfg.enable && dCfg.enable) {
     # Open dashboard HTTP and HTTPS ports in firewall
     networking.firewall.allowedTCPPorts = [
-      cfg.dashboard.port
+      dCfg.port
       443
     ];
 
     # Map all subdomains to localhost in /etc/hosts for instant local resolution
-    networking.hosts."127.0.0.1" = mkIf cfg.dashboard.addHostsEntries allSubdomainNames;
+    networking.hosts."127.0.0.1" = mkIf dCfg.addHostsEntries allSubdomainNames;
   };
 }
