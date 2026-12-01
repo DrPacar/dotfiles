@@ -52,13 +52,7 @@ in {
 
   sops = {
     defaultSopsFormat = "yaml";
-    # Prefer the machine's SSH host key when OpenSSH is enabled so servers decrypt
-    # secrets at boot independently of /home/luka; fall back to user age key elsewhere.
-    age.keyFile = lib.mkDefault (
-      if config.services.openssh.enable
-      then null
-      else "/home/luka/.config/sops/age/keys.txt"
-    );
+    age.keyFile = "/home/luka/.config/sops/age/keys.txt";
 
     secrets = allSecrets;
   };
