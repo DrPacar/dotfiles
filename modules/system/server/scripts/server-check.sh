@@ -22,6 +22,7 @@ HAS_VAULTWARDEN="${HAS_VAULTWARDEN:-0}"
 HAS_NOTIFY="${HAS_NOTIFY:-0}"
 HAS_BESZEL="${HAS_BESZEL:-0}"
 HAS_POSTGRES="${HAS_POSTGRES:-0}"
+HAS_SAMBA="${HAS_SAMBA:-0}"
 HAS_SHARES="${HAS_SHARES:-0}"
 CHECK_STORAGE_PATHS="${CHECK_STORAGE_PATHS:-/}"
 
@@ -50,6 +51,7 @@ Runs all enabled server health checks in sequence:
   - paperless check    (if enabled)
   - immich check       (if enabled)
   - postgres check     (if enabled)
+  - samba check        (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -222,6 +224,10 @@ fi
 
 if [ "$HAS_POSTGRES" = "1" ]; then
 	run_suite "postgres check" postgres-ctl check
+fi
+
+if [ "$HAS_SAMBA" = "1" ]; then
+	run_suite "samba check" samba-ctl check
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then

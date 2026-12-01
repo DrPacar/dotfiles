@@ -60,6 +60,8 @@
 
     samba = {
       enable = true;
+      interfaces = ["lo" "eno1" "tailscale0"];
+      wsddInterface = "eno1";
     };
 
     immich = {
