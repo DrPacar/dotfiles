@@ -65,6 +65,10 @@
         if ((cfg.samba.enable or false) && (cfg.samba.cli.enable or true))
         then "1"
         else "0";
+      HAS_UPTIME_KUMA =
+        if ((cfg.uptime-kuma.enable or false) && (cfg.uptime-kuma.cli.enable or true))
+        then "1"
+        else "0";
       HAS_SHARES =
         if ((config.networking.shares.enable or false) && (config.networking.shares.cli.enable or false))
         then "1"

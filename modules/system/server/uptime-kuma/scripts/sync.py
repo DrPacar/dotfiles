@@ -267,7 +267,30 @@ def sync_kuma(db_path: str, config_path: str, restart_service: str = None) -> in
                 cur.execute("INSERT OR REPLACE INTO setting (key, value, type) VALUES ('entryPage', ?, 'general')", (entry_val,))
                 changes_made += 1
 
+    # 5. Sync global general settings (retention, base URL, proxy trust, update check)
+    desired_settings = cfg.get("settings", {})
+    for key, val in desired_settings.items():
+        if val is None:
+            continue
+        encoded_val = json.dumps(val)
+        cur.execute("SELECT value FROM setting WHERE key = ?", (key,))
+        row = cur.fetchone()
+        current_matches = False
+        if row and row[0] is not None:
+            try:
+                current_matches = json.loads(row[0]) == val
+            except Exception:
+                current_matches = row[0] == encoded_val
+        if not current_matches:
+            print(f"Setting '{key}' = {encoded_val}")
+            cur.execute("INSERT OR REPLACE INTO setting (key, value, type) VALUES (?, ?, 'general')", (key, encoded_val))
+            changes_made += 1
+
     conn.commit()
+    try:
+        cur.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+    except Exception:
+        pass
     conn.close()
 
     if changes_made > 0:
