@@ -16,8 +16,8 @@ in {
   config = mkIf (cfg.enable && cfg.jellyfin.enable) {
     assertions = [
       {
-        assertion = config.sops.secrets ? services_password;
-        message = "arr.jellyfin: config.sops.secrets.services_password must be defined in your secrets file.";
+        assertion = cfg.adminPasswordFile != null;
+        message = "arr.jellyfin: arr.adminPasswordFile (or config.sops.secrets.${cfg.adminPasswordSecretName}) must be defined.";
       }
       {
         assertion = config.sops.secrets ? arr_jellyfin_api_key;
@@ -25,7 +25,7 @@ in {
       }
     ];
 
-    sops.secrets.services_password.restartUnits = ["jellyfin.service"];
+    sops.secrets.${cfg.adminPasswordSecretName}.restartUnits = ["jellyfin.service"];
     sops.secrets.arr_jellyfin_api_key.restartUnits = ["jellyfin.service"];
 
     systemd.tmpfiles.settings."10-jellyfin-transcodes" = {
@@ -40,7 +40,7 @@ in {
     systemd.services.jellyfin = let
       jellyfinSyncScript = pkgs.writeShellScript "jellyfin-sync-credentials" ''
         exec ${pkgs.python3}/bin/python3 ${./scripts/jellyfin-sync.py} \
-          --pass-file "${config.sops.secrets.services_password.path}" \
+          --pass-file "${toString cfg.adminPasswordFile}" \
           --key-file "${config.sops.secrets.arr_jellyfin_api_key.path}" \
           --admin-user "${cfg.jellyfin.adminUser}" \
           --media-group "${cfg.mediaGroup}"

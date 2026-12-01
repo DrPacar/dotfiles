@@ -28,7 +28,10 @@
   commonEnv = {
     WEBUI_URL = webuiUrl;
     WEBUI_USER = qbitCfg.username;
-    PASS_FILE = config.sops.secrets.services_password.path or "";
+    PASS_FILE =
+      if cfg.adminPasswordFile != null
+      then toString cfg.adminPasswordFile
+      else "";
     VPN_ENABLED =
       if vpnEnabled
       then "1"

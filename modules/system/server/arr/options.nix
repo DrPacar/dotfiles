@@ -116,9 +116,15 @@ in {
       description = "Master administrator username for Arr applications.";
     };
 
+    adminPasswordSecretName = mkOption {
+      type = types.str;
+      default = "arr_services_password";
+      description = "Name of the SOPS secret entry providing the administrator password for Arr/media services.";
+    };
+
     adminPasswordFile = mkOption {
       type = types.nullOr types.path;
-      default = config.sops.secrets.services_password.path or null;
+      default = config.sops.secrets.${cfg.adminPasswordSecretName}.path or null;
       description = "Master administrator password file path for Arr applications.";
     };
 

@@ -41,9 +41,16 @@ in {
         };
     };
 
-    systemd.services.ntfy-sh.serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
+    systemd.services.ntfy-sh.serviceConfig =
+      {
+        Restart = "on-failure";
+        RestartSec = "5s";
+      }
+      // optionalAttrs notifyCfg.resources.enable {
+        CPUWeight = notifyCfg.resources.cpuWeight;
+        IOWeight = notifyCfg.resources.ioWeight;
+        MemoryHigh = notifyCfg.resources.memoryHigh;
+        MemoryMax = notifyCfg.resources.memoryMax;
+      };
   };
 }

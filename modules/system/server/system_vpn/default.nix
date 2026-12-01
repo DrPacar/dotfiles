@@ -94,7 +94,7 @@ in {
 
   config = mkIf cfg.enable {
     services.resolved.enable = mkIf cfg.splitDns.enable (mkDefault true);
-    networking.nameservers = mkIf cfg.splitDns.enable (mkOptionDefault ["1.1.1.1" "1.0.0.1"]);
+    networking.nameservers = mkIf cfg.splitDns.enable (mkOptionDefault []);
     # -------------------------------------------------------------------------
     # Configuration Sanity Assertions
     # -------------------------------------------------------------------------

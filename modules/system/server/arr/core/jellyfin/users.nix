@@ -11,7 +11,7 @@ in {
     server.arr.jellyfin.users = {
       ${cfg.jellyfin.adminUser} = {
         isAdmin = true;
-        passwordSecret = config.sops.secrets.services_password.path;
+        passwordSecret = cfg.adminPasswordFile;
         mutable = mkDefault false;
         displayCollectionsView = true;
         audioLanguage = "ger";

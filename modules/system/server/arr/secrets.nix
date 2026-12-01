@@ -20,7 +20,7 @@ in {
           ++ lib.optional (cfg.bazarr.enable || cfg.jellyfin.enable) "arr_opensubtitles_password"
           ++ lib.optional cfg.seerr.enable "arr_seerr_api_key"
           ++ lib.optional cfg.jellyfin.enable "arr_jellyfin_api_key"
-          ++ ["services_password"]
+          ++ [cfg.adminPasswordSecretName]
         ) (_name: {
           group = lib.mkForce cfg.mediaGroup;
           mode = lib.mkForce "0440";
@@ -69,7 +69,7 @@ in {
           ++ lib.optional cfg.jellyfin.enable "jellyfin-opensubtitles-sync.service";
       })
       {
-        services_password.restartUnits =
+        ${cfg.adminPasswordSecretName}.restartUnits =
           lib.optional cfg.jellyfin.enable "jellyfin.service"
           ++ lib.optional cfg.qbittorrent.enable "qbittorrent.service"
           ++ lib.optional cfg.sonarr.enable "sonarr-config.service"
