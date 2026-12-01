@@ -50,7 +50,7 @@ if ! systemctl is-active --quiet "$UNIT"; then
 fi
 
 probe_ok=0
-if pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -t 5 -q; then
+if pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -U postgres -d postgres -t 5 -q; then
 	probe=$(runuser -u postgres -- psql -h "$PG_SOCKET_DIR" -p "$PG_PORT" -At -c "SELECT 1;" 2>/dev/null || true)
 	if [ "$probe" = "1" ]; then
 		probe_ok=1

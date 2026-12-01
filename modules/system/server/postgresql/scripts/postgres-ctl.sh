@@ -26,7 +26,7 @@ check_health() {
 		return 1
 	fi
 
-	if ! pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -t 5 -q; then
+	if ! pg_isready -h "$PG_SOCKET_DIR" -p "$PG_PORT" -U postgres -d postgres -t 5 -q; then
 		echo "[FAIL] PostgreSQL not accepting connections at ${PG_SOCKET_DIR}:${PG_PORT}" >&2
 		return 1
 	fi
