@@ -35,10 +35,19 @@ in {
       type = types.listOf types.str;
       default = [];
       description = ''
-        Optional list of network interfaces (or subnets) Samba binds to via
-        'interfaces' + 'bind interfaces only = yes'. When non-empty, loopback ('lo')
-        is automatically included for local health checks and firewall openings are
-        scoped strictly to these non-loopback interfaces.
+        Optional list of trusted network interfaces allowed to receive SMB traffic
+        via scoped firewall rules. Pair with 'hostsAllow' for application-level ACLs,
+        or enable 'bindInterfacesOnly' if no TUN/Point-to-Point interfaces are included.
+      '';
+    };
+
+    bindInterfacesOnly = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Pass 'interfaces' + 'bind interfaces only = yes' to smbd. Keep false when
+        serving over TUN/Point-to-Point VPN interfaces such as tailscale0, which
+        smbd's socket binding enumerator ignores.
       '';
     };
 
