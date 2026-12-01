@@ -63,7 +63,6 @@
         "fruit:delete_empty_adfiles" = "yes";
 
         # Throughput and latency tuning
-        "getwd cache" = "yes";
         "deadtime" = toString sCfg.performance.deadtime;
         "keepalive" = "60";
         "server multi channel support" =
@@ -75,7 +74,7 @@
         "disable netbios" = "yes";
         "smb ports" = "445";
       }
-      // lib.optionalAttrs (sb.effectiveInterfaces != []) {
+      // lib.optionalAttrs (sCfg.bindInterfacesOnly && sb.effectiveInterfaces != []) {
         interfaces = lib.concatStringsSep " " sb.effectiveInterfaces;
         "bind interfaces only" = "yes";
       }

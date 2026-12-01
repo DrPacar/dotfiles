@@ -61,6 +61,7 @@
     samba = {
       enable = true;
       interfaces = ["lo" "eno1" "tailscale0"];
+      hostsAllow = ["127." "192.168.0." "100.64.0.0/10"];
       wsddInterface = "eno1";
     };
 
