@@ -24,6 +24,7 @@ HAS_BESZEL="${HAS_BESZEL:-0}"
 HAS_POSTGRES="${HAS_POSTGRES:-0}"
 HAS_SAMBA="${HAS_SAMBA:-0}"
 HAS_UPTIME_KUMA="${HAS_UPTIME_KUMA:-0}"
+HAS_CADDY="${HAS_CADDY:-0}"
 HAS_SHARES="${HAS_SHARES:-0}"
 CHECK_STORAGE_PATHS="${CHECK_STORAGE_PATHS:-/}"
 
@@ -54,6 +55,7 @@ Runs all enabled server health checks in sequence:
   - postgres check     (if enabled)
   - samba check        (if enabled)
   - uptime-kuma check  (if enabled)
+  - caddy check        (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -234,6 +236,10 @@ fi
 
 if [ "$HAS_UPTIME_KUMA" = "1" ]; then
 	run_suite "uptime-kuma check" uptime-kuma-ctl check
+fi
+
+if [ "$HAS_CADDY" = "1" ]; then
+	run_suite "caddy check" caddy-ctl check
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then

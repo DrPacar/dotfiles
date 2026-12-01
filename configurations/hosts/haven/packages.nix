@@ -54,6 +54,10 @@
       enable = true;
     };
 
+    caddy = {
+      acmeEmail = "lukapacar06@gmail.com";
+    };
+
     openssh = {
       enable = true;
       allowedInterfaces = ["eno1" "tailscale0"];
