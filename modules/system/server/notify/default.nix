@@ -26,7 +26,7 @@
       extract_hash() {
         printf '%s\n%s\n' "$1" "$1" \
           | ntfy user hash 2>/dev/null \
-          | grep -oE '\$2[aby]\$[0-9]+\$[./A-Za-z0-9]+' \
+          | grep -oE '[$]2[aby][$][0-9]+[$][./A-Za-z0-9]+' \
           | tail -n1
       }
 
