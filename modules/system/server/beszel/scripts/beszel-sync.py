@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import secrets
 import sqlite3
 import string
@@ -79,8 +80,8 @@ def sync_user_webhooks(con: sqlite3.Connection, ntfy_url: str) -> bool:
             sid, raw_settings = row
             settings = json.loads(raw_settings) if raw_settings else {}
             webhooks = list(settings.get("webhooks") or [])
-            # Drop stale local ntfy webhooks if topic/port changed, while keeping user custom webhooks intact
-            cleaned = [w for w in webhooks if not (w.startswith("ntfy://127.0.0.1:") and w != ntfy_url)]
+            # Drop stale local ntfy webhooks if topic/port/token changed, while keeping custom webhooks intact
+            cleaned = [w for w in webhooks if not (re.match(r"^ntfy://(?:[^@]*@)?127\.0\.0\.1:", w) and w != ntfy_url)]
             if ntfy_url not in cleaned:
                 cleaned.append(ntfy_url)
             if cleaned != webhooks:
@@ -163,16 +164,23 @@ def main() -> int:
     con = sqlite3.connect(str(db_path), timeout=15)
     try:
         params_changed = sync_params(con, cfg["appUrl"], cfg["trustedProxyHeaders"])
+        webhooks_changed = False
         if cfg.get("ntfyEnable"):
-            sync_user_webhooks(con, cfg["ntfyUrl"])
+            ntfy_url = cfg["ntfyUrl"]
+            token_file = cfg.get("ntfyTokenFile")
+            if token_file and Path(token_file).is_file():
+                token = Path(token_file).read_text(encoding="utf-8").strip()
+                if token and ntfy_url.startswith("ntfy://") and "@" not in ntfy_url.split("?", 1)[0]:
+                    ntfy_url = ntfy_url.replace("ntfy://", f"ntfy://:{token}@", 1)
+            webhooks_changed = sync_user_webhooks(con, ntfy_url)
         if cfg.get("alertsEnable"):
             sync_alerts(con, cfg["hostName"], cfg.get("alertRules", {}))
         con.commit()
     finally:
         con.close()
 
-    if params_changed:
-        print("[beszel-sync] Restarting beszel-hub to reload updated _params into memory...")
+    if params_changed or webhooks_changed:
+        print("[beszel-sync] Restarting beszel-hub to reload updated settings into memory...")
         subprocess.run([args.systemctl, "restart", "beszel-hub.service"], check=True)
 
     return 0

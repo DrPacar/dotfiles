@@ -16,6 +16,10 @@
       if topic != null
       then topic
       else (notifyCfg.alertTopic or "alerts");
+    tokenFile =
+      if (notifyCfg.auth.enable or false)
+      then (notifyCfg.auth.publishTokenFile or null)
+      else null;
   in
     if !enable
     then ""
@@ -36,7 +40,10 @@
     then let
       defaultHandler = pkgs.writeShellApplication {
         inherit name;
-        runtimeInputs = [pkgs.curl];
+        runtimeInputs = [
+          pkgs.curl
+          pkgs.coreutils
+        ];
         text = ''
           MSG="''${1:-${title} notification}"
           TAG="''${2:-warning}"
@@ -46,7 +53,17 @@
               PRIORITY="high"
               ;;
           esac
+          AUTH_ARGS=()
+          ${lib.optionalString (tokenFile != null) ''
+            if [ -r "${toString tokenFile}" ]; then
+              TOKEN="$(tr -d '\r\n' < "${toString tokenFile}")"
+              if [ -n "$TOKEN" ]; then
+                AUTH_ARGS=(-H "Authorization: Bearer $TOKEN")
+              fi
+            fi
+          ''}
           curl -fsS -m 5 \
+            "''${AUTH_ARGS[@]}" \
             -H "Title: ${title}" \
             -H "Tags: $TAG" \
             -H "Priority: $PRIORITY" \

@@ -72,6 +72,32 @@ in {
       description = "Install 'ntfy-ctl' and 'ntfy-send' CLI utilities in environment.systemPackages.";
     };
 
+    auth = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Require authentication for all ntfy topics (auth-default-access = deny-all) using declarative admin and publisher credentials.";
+      };
+
+      adminUser = mkOption {
+        type = types.str;
+        default = config.server.adminUser or "luka";
+        description = "Username for the declarative ntfy admin account with read/write access across all topics.";
+      };
+
+      passwordFile = mkOption {
+        type = types.nullOr types.path;
+        default = config.sops.secrets.services_password.path or null;
+        description = "Path to the file containing the ntfy admin account password.";
+      };
+
+      publishTokenFile = mkOption {
+        type = types.nullOr types.path;
+        default = config.sops.secrets.ntfy_publish_token.path or null;
+        description = "Path to the file containing the write-only Bearer token used by local services and watchdogs.";
+      };
+    };
+
     resources = {
       enable = mkOption {
         type = types.bool;

@@ -7,11 +7,24 @@ set -euo pipefail
 : "${NTFY_MEDIA_TOPIC:=media}"
 : "${NTFY_ALERT_TOPIC:=alerts}"
 : "${NTFY_CACHE_DURATION:=72h}"
+: "${NTFY_TOKEN_FILE:=}"
+: "${NTFY_ADMIN_USER:=luka}"
+: "${NTFY_ADMIN_PASSWORD_FILE:=}"
 
 cmd="${1:-help}"
 if [ "$#" -gt 0 ]; then
 	shift
 fi
+
+build_publish_auth() {
+	if [ -n "$NTFY_TOKEN_FILE" ] && [ -r "$NTFY_TOKEN_FILE" ]; then
+		local token
+		token="$(tr -d '\r\n' <"$NTFY_TOKEN_FILE")"
+		if [ -n "$token" ]; then
+			printf 'Authorization: Bearer %s' "$token"
+		fi
+	fi
+}
 
 check_health() {
 	if ! systemctl is-active --quiet ntfy-sh.service; then
@@ -37,7 +50,20 @@ show_recent() {
 	local topic="${1:-$NTFY_ALERT_TOPIC}"
 	local limit="${2:-10}"
 	local raw
-	raw=$(curl -fsS -m 5 "${NTFY_LOCAL_URL}/${topic}/json?poll=1&since=${NTFY_CACHE_DURATION}" || true)
+	local -a curl_auth=()
+
+	if [ -n "$NTFY_ADMIN_PASSWORD_FILE" ]; then
+		if [ -r "$NTFY_ADMIN_PASSWORD_FILE" ]; then
+			local pass
+			pass="$(tr -d '\r\n' <"$NTFY_ADMIN_PASSWORD_FILE")"
+			curl_auth=(-u "${NTFY_ADMIN_USER}:${pass}")
+		else
+			echo "(authentication required — run 'sudo ntfy-ctl recent' to read cached messages)"
+			return 0
+		fi
+	fi
+
+	raw=$(curl -fsS -m 5 "${curl_auth[@]}" "${NTFY_LOCAL_URL}/${topic}/json?poll=1&since=${NTFY_CACHE_DURATION}" || true)
 	if [ -z "$raw" ]; then
 		echo "(no cached messages in topic '${topic}' over the last ${NTFY_CACHE_DURATION})"
 		return 0
@@ -52,7 +78,18 @@ send_msg() {
 	local tags="${4:-bell}"
 	local priority="${5:-default}"
 
+	local auth_header
+	auth_header="$(build_publish_auth)"
+	local -a curl_auth=()
+	if [ -n "$auth_header" ]; then
+		curl_auth=(-H "$auth_header")
+	elif [ -n "$NTFY_TOKEN_FILE" ]; then
+		echo "Error: cannot read NTFY_TOKEN_FILE (${NTFY_TOKEN_FILE}); try running with sudo." >&2
+		return 1
+	fi
+
 	curl -fsS -m 5 \
+		"${curl_auth[@]}" \
 		-H "Title: ${title}" \
 		-H "Tags: ${tags}" \
 		-H "Priority: ${priority}" \

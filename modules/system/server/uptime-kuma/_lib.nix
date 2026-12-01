@@ -238,6 +238,10 @@
     notification = {
       enable = uCfg.notifications.ntfy.enable;
       name = uCfg.notifications.ntfy.name;
+      ntfyTokenFile =
+        if (cfg.notify.enable or false) && (cfg.notify.auth.enable or false)
+        then (cfg.notify.auth.publishTokenFile or null)
+        else null;
       config = {
         type = "ntfy";
         ntfyserverurl = uCfg.notifications.ntfy.serverUrl;

@@ -18,6 +18,12 @@
     bzCfg.agent.enable
     && (bzCfg.agent.key != null || bzCfg.agent.keyFile != null || bzCfg.agent.environmentFile != null);
 
+  notifyCfg = cfg.notify or {};
+  ntfyTokenFile =
+    if (notifyCfg.enable or false) && (notifyCfg.auth.enable or false)
+    then (notifyCfg.auth.publishTokenFile or null)
+    else null;
+
   syncPayload = {
     dbPath = dbPath;
     appUrl = appUrl;
@@ -27,6 +33,7 @@
     ];
     ntfyEnable = bzCfg.notifications.ntfy.enable;
     ntfyUrl = bzCfg.notifications.ntfy.url;
+    ntfyTokenFile = ntfyTokenFile;
     alertsEnable = bzCfg.alerts.enable;
     alertRules = bzCfg.alerts.rules;
     hostName = config.networking.hostName;

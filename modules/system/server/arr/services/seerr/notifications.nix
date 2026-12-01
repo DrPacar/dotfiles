@@ -6,8 +6,17 @@
 }: let
   inherit (lib) mkIf;
   cfg = config.server.arr;
+  notifyCfg = config.server.notify;
+  notifyTokenFile =
+    if (notifyCfg.auth.enable or false)
+    then (notifyCfg.auth.publishTokenFile or null)
+    else null;
 in {
-  config = mkIf (cfg.enable && cfg.seerr.enable && (config.server.notify.enable or false)) {
+  config = mkIf (cfg.enable && cfg.seerr.enable && (notifyCfg.enable or false)) {
+    sops.secrets.ntfy_publish_token = mkIf (notifyCfg.auth.enable or false) {
+      restartUnits = ["seerr-ntfy-webhook.service"];
+    };
+
     systemd.services.seerr-ntfy-webhook = {
       description = "Configure Seerr ntfy webhook notifications";
       # Must run strictly AFTER nixflix's seerr-notifications.service, which
@@ -25,8 +34,8 @@ in {
       };
 
       script = let
-        notifyPort = toString (config.server.notify.port or 2586);
-        notifyTopic = config.server.notify.topic or "media";
+        notifyPort = toString (notifyCfg.port or 2586);
+        notifyTopic = notifyCfg.topic or "media";
         seerrDomain =
           if cfg.domain != null
           then "https://${cfg.seerr.subdomain}.${cfg.domain}"
@@ -41,12 +50,30 @@ in {
         done
 
         if [ -f "${apiKeyFile}" ]; then
-          API_KEY=$(cat "${apiKeyFile}")
+          API_KEY=$(tr -d '\r\n' < "${apiKeyFile}")
+          AUTH_HEADER=""
+          ${lib.optionalString (notifyTokenFile != null) ''
+          if [ -f "${toString notifyTokenFile}" ]; then
+            NTFY_TOKEN=$(tr -d '\r\n' < "${toString notifyTokenFile}")
+            if [ -n "$NTFY_TOKEN" ]; then
+              AUTH_HEADER="Bearer $NTFY_TOKEN"
+            fi
+          fi
+        ''}
+          INNER_PAYLOAD=$(${pkgs.jq}/bin/jq -nc \
+            --arg topic "${notifyTopic}" \
+            --arg click "${seerrDomain}/requests" \
+            '{topic: $topic, title: "🍿 Jellyseerr: {{subject}}", message: "{{message}}", click: $click, actions: [{action: "view", label: "In Jellyseerr öffnen", url: $click}]}')
+          WEBHOOK_BODY=$(${pkgs.jq}/bin/jq -nc \
+            --arg webhookUrl "http://127.0.0.1:${notifyPort}" \
+            --arg jsonPayload "$INNER_PAYLOAD" \
+            --arg authHeader "$AUTH_HEADER" \
+            '{enabled: true, types: 130, options: ({webhookUrl: $webhookUrl, jsonPayload: $jsonPayload} + (if $authHeader != "" then {authHeader: $authHeader} else {} end))}')
           ${pkgs.curl}/bin/curl -sf -X POST \
             -H "X-Api-Key: $API_KEY" \
             -H "Content-Type: application/json" \
-            -d '{"enabled":true,"types":130,"options":{"webhookUrl":"http://127.0.0.1:${notifyPort}","jsonPayload":"{\"topic\":\"${notifyTopic}\",\"title\":\"🍿 Jellyseerr: {{subject}}\",\"message\":\"{{message}}\",\"click\":\"${seerrDomain}/requests\",\"actions\":[{\"action\":\"view\",\"label\":\"In Jellyseerr öffnen\",\"url\":\"${seerrDomain}/requests\"}]}"}}' \
-            "http://127.0.0.1:${toString cfg.seerr.port}/api/v1/settings/notifications/webhook" || true
+            -d "$WEBHOOK_BODY" \
+            "http://127.0.0.1:${toString cfg.seerr.port}/api/v1/settings/notifications/webhook" >/dev/null || true
         else
           echo "Warning: Seerr API key secret ${apiKeyFile} not found, skipping webhook setup" >&2
         fi
