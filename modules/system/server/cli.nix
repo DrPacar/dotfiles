@@ -57,6 +57,10 @@
         if ((cfg.immich.enable or false) && (cfg.immich.cli.enable or true))
         then "1"
         else "0";
+      HAS_POSTGRES =
+        if ((cfg.postgresql.enable or false) && (cfg.postgresql.cli.enable or true))
+        then "1"
+        else "0";
       HAS_SHARES =
         if ((config.networking.shares.enable or false) && (config.networking.shares.cli.enable or false))
         then "1"

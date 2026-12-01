@@ -50,6 +50,10 @@
       enable = true;
     };
 
+    postgresql = {
+      enable = true;
+    };
+
     openssh = {
       enable = true;
     };
