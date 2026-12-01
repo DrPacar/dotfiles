@@ -219,6 +219,38 @@ in {
           and applies standard retention (7d/4w/12m/1y) automatically for local repositories.
         '';
       };
+
+      resources = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on restic-backups-central.service.";
+        };
+
+        cpuWeight = mkOption {
+          type = types.ints.between 1 10000;
+          default = 20;
+          description = "Systemd CPUWeight for background client backup jobs.";
+        };
+
+        ioWeight = mkOption {
+          type = types.ints.between 1 10000;
+          default = 20;
+          description = "Systemd IOWeight for background client backup jobs.";
+        };
+
+        memoryHigh = mkOption {
+          type = types.str;
+          default = "512M";
+          description = "Systemd MemoryHigh threshold for restic-backups-central.service.";
+        };
+
+        memoryMax = mkOption {
+          type = types.str;
+          default = "1G";
+          description = "Systemd MemoryMax ceiling for restic-backups-central.service.";
+        };
+      };
     };
 
     # ==========================================

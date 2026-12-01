@@ -78,6 +78,14 @@
         if (cfg.dashboard.enable or false)
         then "1"
         else "0";
+      HAS_SMARTD =
+        if ((cfg.smartd.enable or false) && (cfg.smartd.cli.enable or true))
+        then "1"
+        else "0";
+      HAS_BACKUP =
+        if ((config.backup.enable or false) && (config.backup.cli.enable or true))
+        then "1"
+        else "0";
       DASHBOARD_API_PORT = toString (cfg.dashboard.apiPort or 9095);
       HAS_SHARES =
         if ((config.networking.shares.enable or false) && (config.networking.shares.cli.enable or false))

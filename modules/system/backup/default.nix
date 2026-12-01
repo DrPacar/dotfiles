@@ -166,10 +166,17 @@ in {
         optionals cfg.server.enable ["restic-rest-server.service"]
         ++ optionals bk.postgresActive ["postgresql.service"];
       wants = optionals cfg.server.enable ["restic-rest-server.service"];
-      serviceConfig = {
-        Nice = 10;
-        IOSchedulingClass = "idle";
-      };
+      serviceConfig =
+        {
+          Nice = 10;
+          IOSchedulingClass = "idle";
+        }
+        // lib.optionalAttrs cfg.client.resources.enable {
+          CPUWeight = cfg.client.resources.cpuWeight;
+          IOWeight = cfg.client.resources.ioWeight;
+          MemoryHigh = cfg.client.resources.memoryHigh;
+          MemoryMax = cfg.client.resources.memoryMax;
+        };
     };
   };
 }

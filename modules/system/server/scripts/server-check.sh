@@ -26,6 +26,8 @@ HAS_SAMBA="${HAS_SAMBA:-0}"
 HAS_UPTIME_KUMA="${HAS_UPTIME_KUMA:-0}"
 HAS_CADDY="${HAS_CADDY:-0}"
 HAS_DASHBOARD="${HAS_DASHBOARD:-0}"
+HAS_SMARTD="${HAS_SMARTD:-0}"
+HAS_BACKUP="${HAS_BACKUP:-0}"
 DASHBOARD_API_PORT="${DASHBOARD_API_PORT:-9095}"
 HAS_SHARES="${HAS_SHARES:-0}"
 CHECK_STORAGE_PATHS="${CHECK_STORAGE_PATHS:-/}"
@@ -59,6 +61,8 @@ Runs all enabled server health checks in sequence:
   - uptime-kuma check  (if enabled)
   - caddy check        (if enabled)
   - dashboard check    (if enabled)
+  - smartd check       (if enabled)
+  - backup check       (if enabled)
   - shares check       (if enabled)
 
 Options:
@@ -256,6 +260,14 @@ if [ "$HAS_DASHBOARD" = "1" ]; then
 		echo "[PASS] Dashboard telemetry API healthy (port ${DASHBOARD_API_PORT})"
 	}
 	run_suite "dashboard check" check_dashboard
+fi
+
+if [ "$HAS_SMARTD" = "1" ]; then
+	run_suite "smartd check" smartd-ctl check
+fi
+
+if [ "$HAS_BACKUP" = "1" ]; then
+	run_suite "backup check" backup health
 fi
 
 if [ "$HAS_SHARES" = "1" ]; then
