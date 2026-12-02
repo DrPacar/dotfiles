@@ -6,9 +6,6 @@
 }: {
   imports =
     lib.concatMap mod [
-      # network shares client
-      "server/shares"
-
       # gui
       "gnome"
     ]
