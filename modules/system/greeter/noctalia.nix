@@ -14,13 +14,13 @@
   # Noctalia Greeter configuration
   services.displayManager.noctalia-greeter = {
     enable = true;
-    passwordless-sync-users = ["luka"];
+    passwordless-sync-users = [config.user.primary];
     settings = {
       session = {
         default = "Hyprland";
       };
       user = {
-        default = "luka";
+        default = config.user.primary;
       };
       appearance = {
         scheme = "Synced";

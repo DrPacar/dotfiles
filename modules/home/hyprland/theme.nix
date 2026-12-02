@@ -1,4 +1,10 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  accentCss = ''
+    @define-color accent_color #7aa2f7;
+    @define-color accent_bg_color #7aa2f7;
+    @define-color accent_fg_color #1a1b26;
+  '';
+in {
   gtk = {
     enable = true;
     theme = {
@@ -15,22 +21,14 @@
       package = pkgs.bibata-cursors;
       size = 24;
     };
-    gtk3.extraConfig = {
-      gtk-application-prefer-dark-theme = 1;
+    gtk3 = {
+      extraConfig.gtk-application-prefer-dark-theme = 1;
+      extraCss = accentCss;
     };
-    gtk4.extraConfig = {
-      gtk-application-prefer-dark-theme = 1;
+    gtk4 = {
+      extraConfig.gtk-application-prefer-dark-theme = 1;
+      extraCss = accentCss;
     };
-    gtk3.extraCss = ''
-      @define-color accent_color #7aa2f7;
-      @define-color accent_bg_color #7aa2f7;
-      @define-color accent_fg_color #1a1b26;
-    '';
-    gtk4.extraCss = ''
-      @define-color accent_color #7aa2f7;
-      @define-color accent_bg_color #7aa2f7;
-      @define-color accent_fg_color #1a1b26;
-    '';
   };
 
   qt = {
@@ -47,20 +45,6 @@
     package = pkgs.bibata-cursors;
     name = "Bibata-Modern-Classic";
     size = 24;
-  };
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = [
-      pkgs.xdg-desktop-portal-termfilechooser
-    ];
-    config = {
-      common.default = "*";
-      hyprland = {
-        default = ["hyprland" "gtk"];
-        "org.freedesktop.impl.portal.FileChooser" = "termfilechooser";
-      };
-    };
   };
 
   xdg.configFile."xdg-desktop-portal-termfilechooser/config".text = ''
