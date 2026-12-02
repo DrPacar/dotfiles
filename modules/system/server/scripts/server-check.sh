@@ -88,6 +88,8 @@ record_result() {
 	esac
 }
 
+# Invoked dynamically via run_registered_check
+# shellcheck disable=SC2329
 run_suite() {
 	local title="$1"
 	shift
