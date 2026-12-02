@@ -16,8 +16,6 @@
     else "http://127.0.0.1:${toString notifyCfg.port}";
 
   localUrl = "http://127.0.0.1:${toString notifyCfg.port}";
-  mediaUrl = "${localUrl}/${notifyCfg.topic}";
-  alertsUrl = "${localUrl}/${notifyCfg.alertTopic}";
 
   commonEnv =
     {
@@ -27,7 +25,7 @@
       NTFY_MEDIA_TOPIC = notifyCfg.topic;
       NTFY_ALERT_TOPIC = notifyCfg.alertTopic;
       NTFY_CACHE_DURATION = notifyCfg.cacheDuration;
-      NTFY_ADMIN_USER = notifyCfg.auth.adminUser or (cfg.adminUser or "luka");
+      NTFY_ADMIN_USER = notifyCfg.auth.adminUser or cfg.adminUser;
     }
     // (
       if authEnabled && (notifyCfg.auth.publishTokenFile or null) != null
@@ -41,11 +39,7 @@
     );
 in {
   inherit
-    notifyDomain
     baseUrl
-    localUrl
-    mediaUrl
-    alertsUrl
     commonEnv
     ;
 }

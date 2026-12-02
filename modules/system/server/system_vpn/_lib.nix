@@ -58,11 +58,9 @@ in {
     wgFwmark
     bypassFwmark
     bypassGid
-    tailscaleFwmark
     normalizeIface
     physIface
     tsActive
-    splitDnsActive
     bypassActive
     allowedInterfaces
     commonEnv

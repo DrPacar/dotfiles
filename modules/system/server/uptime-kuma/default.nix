@@ -8,6 +8,7 @@
   cfg = config.server;
   uCfg = cfg.uptime-kuma;
   uk = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkResourceServiceConfig mkWatchdogUnit;
 
   syncConfigFile = pkgs.writeText "uptime-kuma-sync-config.json" (builtins.toJSON uk.syncConfig);
 
@@ -26,9 +27,17 @@
       };
     text = builtins.readFile ./scripts/watchdog.sh;
   };
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "uptime-kuma-watchdog";
+    description = "Health check and auto-recovery for Uptime Kuma";
+    timerDescription = "Timer for Uptime Kuma health check";
+    script = watchdogScript;
+    interval = uCfg.watchdog.interval;
+  };
 in {
   config = mkIf (cfg.enable && uCfg.enable) {
-    sops.secrets.ntfy_publish_token = mkIf (uCfg.notifications.ntfy.enable && (cfg.notify.enable or false) && (cfg.notify.auth.enable or false)) {
+    sops.secrets.ntfy_publish_token = mkIf (uCfg.notifications.ntfy.enable && (cfg.notify.enable or false) && (cfg.notify.auth.enable or false) && (cfg.notify.auth.manageSecret or true)) {
       restartUnits = ["uptime-kuma-sync.service"];
     };
 
@@ -45,14 +54,9 @@ in {
     };
 
     systemd.services = lib.mkMerge [
-      (mkIf uCfg.resources.enable {
-        uptime-kuma.serviceConfig = {
-          CPUWeight = uCfg.resources.cpuWeight;
-          IOWeight = uCfg.resources.ioWeight;
-          MemoryHigh = uCfg.resources.memoryHigh;
-          MemoryMax = uCfg.resources.memoryMax;
-        };
-      })
+      {
+        uptime-kuma.serviceConfig = mkResourceServiceConfig lib uCfg.resources;
+      }
       (mkIf uCfg.sync.enable {
         uptime-kuma-sync = {
           description = "Synchronize declarative configuration into Uptime Kuma";
@@ -69,26 +73,10 @@ in {
         };
       })
       (mkIf uCfg.watchdog.enable {
-        uptime-kuma-watchdog = {
-          description = "Health check and auto-recovery for Uptime Kuma";
-          serviceConfig = {
-            Type = "oneshot";
-            RuntimeDirectory = "uptime-kuma-watchdog";
-            RuntimeDirectoryPreserve = "yes";
-            ExecStart = "${watchdogScript}/bin/uptime-kuma-watchdog";
-          };
-        };
+        uptime-kuma-watchdog = watchdogUnit.service;
       })
     ];
 
-    systemd.timers.uptime-kuma-watchdog = mkIf uCfg.watchdog.enable {
-      description = "Timer for Uptime Kuma health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = uCfg.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.uptime-kuma-watchdog = mkIf uCfg.watchdog.enable watchdogUnit.timer;
   };
 }

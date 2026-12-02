@@ -1,5 +1,15 @@
-{lib, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
 in {
   options.server.postgresql = {
     enable = mkOption {
@@ -156,72 +166,26 @@ in {
       };
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on postgresql.service.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 80;
-        description = "Systemd CPUWeight for postgresql.service relative to heavier batch workers.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 80;
-        description = "Systemd IOWeight for postgresql.service relative to heavier batch workers.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "2G";
-        description = "Systemd MemoryHigh throttle threshold for postgresql.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "3G";
-        description = "Systemd MemoryMax hard ceiling for postgresql.service.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "postgresql.service";
+      cpuWeight = 80;
+      ioWeight = 80;
+      memoryHigh = "2G";
+      memoryMax = "3G";
     };
 
     cli.enable = mkEnableOption "postgres-ctl CLI helper for status, health checks, statistics, and maintenance" // {default = true;};
 
-    watchdog = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable periodic PostgreSQL responsiveness checks with automatic recovery and alerts.";
-      };
-
-      interval = mkOption {
-        type = types.str;
-        default = "3m";
-        description = "Interval between PostgreSQL watchdog checks.";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive failed query probes before postgresql.service is restarted.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "PostgreSQL responsiveness";
+      interval = "3m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Send failure and recovery notifications via server.notify when enabled.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Optional custom notification command accepting '<message>' '<tag>'.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "PostgreSQL";
     };
 
     extraSettings = mkOption {

@@ -105,19 +105,15 @@
       else "0";
     PAPERLESS_TIKA_URL = "http://${tikaHost}:${toString tikaPort}";
     PAPERLESS_GOTENBERG_URL = "http://${gotenbergHost}:${toString gotenbergPort}";
-    PAPERLESS_HOST_NAME = hostName;
   };
 in {
   inherit
     externalUrl
-    localUrl
     allowedHostsList
     csrfTrustedOriginsList
     usePostgres
     notifyBin
-    tikaHost
     tikaPort
-    gotenbergHost
     gotenbergPort
     commonEnv
     ;

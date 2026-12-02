@@ -63,12 +63,10 @@
       if iCfg.storageTemplate.enable
       then "enabled"
       else "disabled";
-    IMMICH_HOST_NAME = hostName;
   };
 in {
   inherit
     externalUrl
-    localUrl
     mlUrl
     hwAccelActive
     notifyBin

@@ -36,7 +36,6 @@ in {
         ];
         Restart = "on-failure";
         RestartSec = 15;
-        Slice = "arr.slice";
         MemoryHigh = "256M";
         MemoryMax = "512M";
       };

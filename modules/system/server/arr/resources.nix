@@ -3,8 +3,53 @@
   lib,
   ...
 }: let
-  inherit (lib) mkOption mkIf types optionalAttrs;
+  inherit (lib) mkIf mkOption optional optionals optionalAttrs types;
   cfg = config.server.arr;
+  notifyEnabled = config.server.notify.enable or false;
+
+  arrUnits =
+    optionals cfg.jellyfin.enable (
+      ["jellyfin"]
+      ++ optional cfg.jellyfin.plugins.openSubtitles "jellyfin-opensubtitles-sync"
+    )
+    ++ optionals cfg.qbittorrent.enable (
+      ["qbittorrent"]
+      ++ optional cfg.vpn.enable "qbittorrent-webui-proxy"
+      ++ optional (cfg.vpn.enable && cfg.vpn.portForwarding.enable) "protonvpn-port-forward"
+      ++ optional (cfg.qbittorrent.stalledCleaner.enable && (cfg.sonarr.enable || cfg.radarr.enable)) "arr-stalled-cleaner"
+    )
+    ++ optionals cfg.radarr.enable (
+      ["radarr"]
+      ++ optional (cfg.notifications.enable && notifyEnabled) "radarr-notify-sync"
+    )
+    ++ optionals cfg.sonarr.enable (
+      ["sonarr"]
+      ++ optional (cfg.notifications.enable && notifyEnabled) "sonarr-notify-sync"
+    )
+    ++ optional cfg.prowlarr.enable "prowlarr"
+    ++ optionals cfg.bazarr.enable (
+      ["bazarr" "bazarr-setup-profile"]
+      ++ optional cfg.jellyfin.enable "bazarr-jellyfin-sync"
+    )
+    ++ optionals cfg.seerr.enable (
+      [
+        "seerr"
+        "seerr-env"
+        "seerr-jellyfin"
+        "seerr-libraries"
+        "seerr-radarr"
+        "seerr-setup"
+        "seerr-sonarr"
+        "seerr-user-settings"
+      ]
+      ++ optional notifyEnabled "seerr-ntfy-webhook"
+    )
+    ++ optionals (cfg.recyclarr.enable && (cfg.radarr.enable || cfg.sonarr.enable)) [
+      "recyclarr"
+      "recyclarr-cleanup-profiles"
+    ]
+    ++ optional cfg.flaresolverr.enable "flaresolverr"
+    ++ optional (cfg.backup.enable && (cfg.jellyfin.enable || cfg.qbittorrent.enable || cfg.radarr.enable || cfg.sonarr.enable || cfg.prowlarr.enable || cfg.bazarr.enable || cfg.seerr.enable)) "arr-backup";
 in {
   options.server.arr.resources = {
     enable = mkOption {
@@ -53,9 +98,6 @@ in {
   };
 
   config = mkIf (cfg.enable && cfg.resources.enable) {
-    # -------------------------------------------------------------------------
-    # Resource Management (cgroups v2 arr.slice)
-    # -------------------------------------------------------------------------
     systemd.slices.arr = {
       description = "Media and Automation Stack Slice";
       sliceConfig =
@@ -71,49 +113,8 @@ in {
         };
     };
 
-    systemd.services = lib.mkMerge [
-      (mkIf cfg.jellyfin.enable {
-        jellyfin.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.qbittorrent.enable {
-        qbittorrent.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf (cfg.qbittorrent.enable && cfg.vpn.enable) {
-        qbittorrent-webui-proxy.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf (cfg.qbittorrent.enable && cfg.vpn.enable && cfg.vpn.portForwarding.enable) {
-        protonvpn-port-forward.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.radarr.enable {
-        radarr.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.sonarr.enable {
-        sonarr.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.prowlarr.enable {
-        prowlarr.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.bazarr.enable {
-        bazarr.serviceConfig.Slice = "arr.slice";
-        bazarr-setup-profile.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.seerr.enable {
-        seerr.serviceConfig.Slice = "arr.slice";
-        seerr-env.serviceConfig.Slice = "arr.slice";
-        seerr-jellyfin.serviceConfig.Slice = "arr.slice";
-        seerr-libraries.serviceConfig.Slice = "arr.slice";
-        seerr-radarr.serviceConfig.Slice = "arr.slice";
-        seerr-setup.serviceConfig.Slice = "arr.slice";
-        seerr-sonarr.serviceConfig.Slice = "arr.slice";
-        seerr-user-settings.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf (cfg.recyclarr.enable && (cfg.radarr.enable || cfg.sonarr.enable)) {
-        recyclarr.serviceConfig.Slice = "arr.slice";
-        recyclarr-cleanup-profiles.serviceConfig.Slice = "arr.slice";
-      })
-      (mkIf cfg.flaresolverr.enable {
-        flaresolverr.serviceConfig.Slice = "arr.slice";
-      })
-    ];
+    systemd.services = lib.genAttrs arrUnits (_: {
+      serviceConfig.Slice = "arr.slice";
+    });
   };
 }

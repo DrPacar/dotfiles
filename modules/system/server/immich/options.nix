@@ -4,6 +4,12 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
   cfg = config.server;
 in {
   options.server.immich = {
@@ -397,70 +403,28 @@ in {
       description = "Retention period in days before trashed assets are permanently deleted.";
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce cgroup CPU, I/O, and memory limits on system-immich.slice and services.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 60;
-        description = "Relative CPU weight for system-immich.slice during bulk imports.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 60;
-        description = "Relative block I/O weight for system-immich.slice.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "3G";
-        description = "Soft memory ceiling for system-immich.slice.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "5G";
-        description = "Hard memory ceiling for system-immich.slice to prevent host OOM during ML/FFmpeg spikes.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "system-immich.slice and services";
+      cpuWeight = 60;
+      ioWeight = 60;
+      memoryHigh = "3G";
+      memoryMax = "5G";
     };
 
     cli = {
       enable = mkEnableOption "the 'immich-ctl' status, health check, and log CLI" // {default = true;};
     };
 
-    watchdog = {
-      enable = mkEnableOption "automated watchdog monitoring Immich health and reviving failed units" // {default = true;};
-
-      interval = mkOption {
-        type = types.str;
-        default = "2m";
-        description = "Interval between Immich watchdog checks (systemd timer syntax).";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive HTTP probe failures before restarting immich-server or immich-machine-learning.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Immich";
+      interval = "2m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = config.server.notify.enable or false;
-        description = "Enable alerts via server.notify when Immich services fail or freeze.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Custom notification handler invoked by the Immich watchdog.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "Immich";
     };
 
     extraSettings = mkOption {

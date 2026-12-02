@@ -3,7 +3,7 @@
   lib,
   ...
 }: let
-  inherit (lib) mkIf mkMerge;
+  inherit (lib) mkIf;
   cfg = config.server.arr;
 
   commonMediaManagement = {

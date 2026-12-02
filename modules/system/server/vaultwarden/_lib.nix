@@ -53,8 +53,6 @@ in {
   inherit
     dataDir
     vaultUrl
-    localUrl
-    notifyBin
     commonEnv
     ;
 }

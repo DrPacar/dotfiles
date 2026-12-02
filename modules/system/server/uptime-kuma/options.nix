@@ -4,6 +4,12 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
   cfg = config.server;
 in {
   options.server.uptime-kuma = {
@@ -32,9 +38,10 @@ in {
     };
 
     gatewayIp = mkOption {
-      type = types.str;
-      default = "192.168.0.1";
-      description = "LAN Gateway (Router) IP to ping for network health check.";
+      type = types.nullOr types.str;
+      default = null;
+      example = "192.168.0.1";
+      description = "Optional LAN Gateway (Router) IP to ping for network health check.";
     };
 
     defaultNetworkMonitors = mkOption {
@@ -77,7 +84,7 @@ in {
 
         name = mkOption {
           type = types.str;
-          default = "Haven Alerts";
+          default = "${config.networking.hostName} Alerts";
           description = "Name of the notification provider in Uptime Kuma.";
         };
 
@@ -106,18 +113,9 @@ in {
         };
       };
 
-      watchdog = {
-        enable = mkOption {
-          type = types.bool;
-          default = true;
-          description = "Send failure and recovery alerts from the Uptime Kuma watchdog via server.notify.";
-        };
-
-        handler = mkOption {
-          type = types.nullOr (types.either types.str types.package);
-          default = null;
-          description = "Optional custom notification command accepting '<message>' '<tag>'.";
-        };
+      watchdog = mkNotificationOptions {
+        inherit lib config;
+        serviceName = "Uptime Kuma";
       };
     };
 
@@ -178,64 +176,28 @@ in {
       description = "Additional custom monitors declared directly in Nix.";
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, memory, and V8 heap limits on uptime-kuma.service.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Systemd CPUWeight for uptime-kuma.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Systemd IOWeight for uptime-kuma.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "384M";
-        description = "Systemd MemoryHigh throttle threshold for uptime-kuma.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "512M";
-        description = "Systemd MemoryMax hard ceiling for uptime-kuma.service.";
-      };
-
-      nodeMaxOldSpaceMb = mkOption {
-        type = types.ints.positive;
-        default = 384;
-        description = "Node.js V8 --max-old-space-size limit in MiB.";
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "uptime-kuma.service";
+      cpuWeight = 50;
+      ioWeight = 50;
+      memoryHigh = "384M";
+      memoryMax = "512M";
+      extraOptions = {
+        nodeMaxOldSpaceMb = mkOption {
+          type = types.ints.positive;
+          default = 384;
+          description = "Node.js V8 --max-old-space-size limit in MiB.";
+        };
       };
     };
 
     cli.enable = mkEnableOption "uptime-kuma-ctl CLI helper for status, health checks, monitors, and sync" // {default = true;};
 
-    watchdog = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable periodic Uptime Kuma HTTP probes with automatic recovery and alerts.";
-      };
-
-      interval = mkOption {
-        type = types.str;
-        default = "3m";
-        description = "Interval between Uptime Kuma watchdog checks.";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive failed probes before uptime-kuma.service is restarted.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Uptime Kuma";
+      interval = "3m";
     };
 
     sync = {

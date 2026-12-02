@@ -13,7 +13,7 @@
   notifyEnabled = cfg.notify.enable or false;
 in {
   config = mkIf (cfg.enable && bzCfg.enable) {
-    sops.secrets.ntfy_publish_token = mkIf (bzCfg.notifications.ntfy.enable && notifyEnabled && (cfg.notify.auth.enable or false)) {
+    sops.secrets.ntfy_publish_token = mkIf (bzCfg.notifications.ntfy.enable && notifyEnabled && (cfg.notify.auth.enable or false) && (cfg.notify.auth.manageSecret or true)) {
       restartUnits = ["beszel-sync.service"];
     };
     assertions = [

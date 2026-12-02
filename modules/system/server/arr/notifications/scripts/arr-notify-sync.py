@@ -12,7 +12,6 @@ import logging
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -64,7 +63,7 @@ def api_request(
 
 def wait_for_api(base_url: str, api_key: str, max_retries: int = 15, delay: float = 2.0) -> bool:
     status_url = f"{base_url.rstrip('/')}/api/v3/system/status"
-    for i in range(max_retries):
+    for _ in range(max_retries):
         try:
             api_request(status_url, api_key)
             logger.info("API is ready at %s", base_url)

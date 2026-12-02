@@ -42,7 +42,6 @@ in {
         # socat exits with 143 on SIGTERM during unit restarts / nh os switch
         SuccessExitStatus = ["SIGTERM" "143"];
         DynamicUser = true;
-        Slice = "arr.slice";
         CapabilityBoundingSet = "";
         NoNewPrivileges = true;
         ProtectSystem = "strict";

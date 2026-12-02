@@ -19,7 +19,7 @@
     ];
     runtimeEnv = {
       HAS_SYSTEM_VPN =
-        if (config.networking.systemVPN.enable or false)
+        if ((config.networking.systemVPN.enable or false) && (config.networking.systemVPN.cli.enable or true))
         then "1"
         else "0";
       HAS_ARR_VPN =
@@ -88,7 +88,7 @@
         else "0";
       DASHBOARD_API_PORT = toString (cfg.dashboard.apiPort or 9095);
       HAS_SHARES =
-        if ((config.networking.shares.enable or false) && (config.networking.shares.cli.enable or false))
+        if ((config.networking.shares.enable or false) && (config.networking.shares.cli.enable or true))
         then "1"
         else "0";
       CHECK_STORAGE_PATHS =

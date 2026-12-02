@@ -88,7 +88,6 @@ in {
         User = "root";
         PrivateTmp = true;
         ProtectHome = true;
-        Slice = "arr.slice";
         MemoryHigh = "64M";
         MemoryMax = "128M";
         ExecStart = "${portForwardScript}/bin/protonvpn-port-forward";

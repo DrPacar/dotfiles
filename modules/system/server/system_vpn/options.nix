@@ -178,5 +178,7 @@ in {
         '';
       };
     };
+
+    cli.enable = mkEnableOption "the 'system-vpn' management and diagnostic CLI" // {default = true;};
   };
 }

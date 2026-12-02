@@ -14,10 +14,13 @@ set -euo pipefail
 #   Run manually or right after `nh os switch`: `server-check [--brief]`
 # =============================================================================
 
-: "${HAS_SYSTEM_VPN:?HAS_SYSTEM_VPN is required}"
-: "${HAS_ARR_VPN:?HAS_ARR_VPN is required}"
-: "${HAS_ARR_QBIT:?HAS_ARR_QBIT is required}"
-: "${HAS_ADGUARD:?HAS_ADGUARD is required}"
+: "${HAS_SYSTEM_VPN:=0}"
+: "${HAS_ARR_VPN:=0}"
+: "${HAS_ARR_QBIT:=0}"
+: "${HAS_ADGUARD:=0}"
+HAS_ARR_SERVICES="${HAS_ARR_SERVICES:-0}"
+HAS_PAPERLESS="${HAS_PAPERLESS:-0}"
+HAS_IMMICH="${HAS_IMMICH:-0}"
 HAS_VAULTWARDEN="${HAS_VAULTWARDEN:-0}"
 HAS_NOTIFY="${HAS_NOTIFY:-0}"
 HAS_BESZEL="${HAS_BESZEL:-0}"

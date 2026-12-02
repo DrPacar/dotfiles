@@ -9,6 +9,7 @@
   cfg = config.server;
   cCfg = cfg.caddy;
   arrCfg = config.server.arr or {};
+  dashboardEnabled = cfg.dashboard.enable or false;
   inherit (import ../_lib.nix) mkNotifyBin;
 
   hostName = config.networking.hostName;
@@ -25,17 +26,21 @@
     else null;
 
   portSuffix =
-    if cfg.dashboard.port == 80
+    if cCfg.httpPort == 80
     then ""
-    else ":${toString cfg.dashboard.port}";
+    else ":${toString cCfg.httpPort}";
 
   mkHttpHost = host: "http://${host}${portSuffix}";
 
   servicesList = import ../dashboard/_services.nix {inherit lib config;};
 
-  dashboardWeb = import ../dashboard/_html.nix {
-    inherit pkgs lib config hostName servicesList;
-  };
+  dashboardWeb =
+    if dashboardEnabled
+    then
+      import ../dashboard/_html.nix {
+        inherit pkgs lib config hostName servicesList;
+      }
+    else null;
 
   mkLogFormat = fileName: ''
     output file /var/log/caddy/${fileName}.log {
@@ -71,15 +76,20 @@
         tlsLine
         encodeBlock
         (mkSecurityHeaderBlock isHttps)
-        ''
-          handle /api/* {
-            reverse_proxy 127.0.0.1:${toString cfg.dashboard.apiPort}
-          }
-          handle {
-            root * ${dashboardWeb}
-            header Cache-Control "public, max-age=300"
-            file_server
-          }''
+        (
+          if dashboardEnabled
+          then ''
+            handle /api/* {
+              reverse_proxy 127.0.0.1:${toString (cfg.dashboard.apiPort or 9095)}
+            }
+            handle {
+              root * ${dashboardWeb}
+              header Cache-Control "public, max-age=300"
+              file_server
+            }''
+          else ''
+            respond "Dashboard disabled" 404''
+        )
       ]
     );
 
@@ -115,7 +125,6 @@
 
   commonEnv = {
     CADDY_ADMIN_URL = "http://127.0.0.1:2019";
-    CADDY_DASHBOARD_PORT = toString cfg.dashboard.port;
     CADDY_LOCAL_URL = "http://127.0.0.1${portSuffix}";
     CADDY_EXTERNAL_URL =
       if customDomain != null

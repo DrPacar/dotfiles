@@ -8,6 +8,7 @@
   cfg = config.server;
   sCfg = cfg.smartd;
   sd = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkResourceServiceConfig;
 
   smartdFlags = "-a -o on -S on -W ${toString sCfg.tempDiffC},${toString sCfg.tempInfoC},${toString sCfg.tempCriticalC}";
 
@@ -50,11 +51,6 @@ in {
       };
     };
 
-    systemd.services.smartd.serviceConfig = mkIf sCfg.resources.enable {
-      CPUWeight = sCfg.resources.cpuWeight;
-      IOWeight = sCfg.resources.ioWeight;
-      MemoryHigh = sCfg.resources.memoryHigh;
-      MemoryMax = sCfg.resources.memoryMax;
-    };
+    systemd.services.smartd.serviceConfig = mkResourceServiceConfig lib sCfg.resources;
   };
 }

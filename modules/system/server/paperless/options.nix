@@ -4,7 +4,12 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
-  cfg = config.server;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
 in {
   options.server.paperless = {
     enable = mkOption {
@@ -282,70 +287,28 @@ in {
       };
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce cgroup CPU, I/O, and memory limits on system-paperless.slice and workers.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Relative CPU weight for system-paperless.slice during OCR spikes.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Relative block I/O weight for system-paperless.slice.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "2G";
-        description = "Soft memory ceiling for system-paperless.slice.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "3500M";
-        description = "Hard memory ceiling for system-paperless.slice to protect the host during heavy OCR/Office jobs.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "system-paperless.slice and workers";
+      cpuWeight = 50;
+      ioWeight = 50;
+      memoryHigh = "2G";
+      memoryMax = "3500M";
     };
 
     cli = {
       enable = mkEnableOption "the 'paperless-ctl' status, health check, and management CLI" // {default = true;};
     };
 
-    watchdog = {
-      enable = mkEnableOption "automated watchdog monitoring Paperless health and reviving failed units" // {default = true;};
-
-      interval = mkOption {
-        type = types.str;
-        default = "2m";
-        description = "Interval between Paperless watchdog checks (systemd timer syntax).";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive HTTP probe failures before restarting paperless-web.service.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Paperless-ngx";
+      interval = "2m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = config.server.notify.enable or false;
-        description = "Enable alerts via server.notify when Paperless services fail or freeze.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Custom notification handler invoked by the Paperless watchdog.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "Paperless";
     };
 
     extraSettings = mkOption {

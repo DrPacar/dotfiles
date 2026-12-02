@@ -4,6 +4,11 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkWatchdogOptions
+    ;
   cfg = config.server;
 in {
   options.server.adguard = {
@@ -22,7 +27,7 @@ in {
     subdomain = mkOption {
       type = types.str;
       default = "adguard";
-      description = "Subdomain for AdGuard Home (e.g. adguard.lukpac.dev).";
+      description = "Subdomain for AdGuard Home.";
     };
 
     lanIp = mkOption {
@@ -52,21 +57,28 @@ in {
     };
 
     routerIp = mkOption {
-      type = types.str;
-      default = "192.168.0.1";
-      description = "LAN Gateway (Router) IP for reverse DNS (PTR) client hostname resolution.";
+      type = types.nullOr types.str;
+      default = null;
+      example = "192.168.0.1";
+      description = "Optional LAN Gateway (Router) IP for reverse DNS (PTR) client hostname resolution.";
     };
 
     adminUser = mkOption {
       type = types.str;
-      default = cfg.adminUser or "luka";
+      default = cfg.adminUser;
       description = "Admin username for AdGuard Home web dashboard authentication.";
     };
 
     passwordSecret = mkOption {
-      type = types.path;
-      default = config.sops.secrets.services_password.path;
-      description = "Path to SOPS secret file containing the admin password.";
+      type = types.nullOr types.path;
+      default = config.sops.secrets.services_password.path or null;
+      description = "Path to secret file containing the admin password.";
+    };
+
+    manageSecret = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Automatically attach restartUnits to sops.secrets.services_password.";
     };
 
     upstreamMode = mkOption {
@@ -215,50 +227,22 @@ in {
       enable = mkEnableOption "the 'adguard' diagnostic and self-test CLI" // {default = true;};
     };
 
-    watchdog = {
-      enable = mkEnableOption "automated watchdog monitoring AdGuard Home WebUI and live DNS resolution" // {default = true;};
-
-      interval = mkOption {
-        type = types.str;
-        default = "2m";
-        description = "Interval between watchdog checks (systemd timer syntax).";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive WebUI or DNS probe failures before restarting adguardhome.service.";
-      };
-
-      testDomain = mkOption {
-        type = types.str;
-        default = "cloudflare.com";
-        description = "Public domain resolved via 127.0.0.1:53 by watchdog and 'adguard check'.";
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "AdGuard Home WebUI and live DNS resolution";
+      interval = "2m";
+      extraOptions = {
+        testDomain = mkOption {
+          type = types.str;
+          default = "cloudflare.com";
+          description = "Public domain resolved via 127.0.0.1:53 by watchdog and 'adguard check'.";
+        };
       };
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = config.server.notify.enable or false;
-        description = "Enable alerts when AdGuard Home fails, recovers, or loses DNS resolution.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        example = lib.literalExpression ''
-          '''
-            # $1 contains the alert message string, $2 an optional tag
-            ntfy-send media "$1" "AdGuard Alert" "$2"
-          '''
-        '';
-        description = ''
-          Custom notification handler invoked on AdGuard Home watchdog events.
-          Receives the alert message as $1 and an optional severity/ntfy tag as $2.
-          Defaults to server.notify (ntfy) when null and server.notify.enable is true.
-        '';
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "AdGuard Home";
     };
   };
 }

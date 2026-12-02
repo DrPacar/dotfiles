@@ -8,6 +8,7 @@
   cfg = config.server;
   sCfg = cfg.samba;
   sb = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   shareToSamba = _name: shareCfg:
     {
@@ -119,6 +120,15 @@
       };
     text = builtins.readFile ./scripts/watchdog.sh;
   };
+
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "samba-watchdog";
+    description = "Health check and auto-recovery for Samba";
+    timerDescription = "Timer for Samba health check";
+    script = watchdogScript;
+    interval = sCfg.watchdog.interval;
+  };
 in {
   config = mkIf (cfg.enable && sCfg.enable) {
     assertions = [
@@ -207,26 +217,10 @@ in {
         };
       })
       (mkIf sCfg.watchdog.enable {
-        samba-watchdog = {
-          description = "Health check and auto-recovery for Samba";
-          serviceConfig = {
-            Type = "oneshot";
-            RuntimeDirectory = "samba-watchdog";
-            RuntimeDirectoryPreserve = "yes";
-            ExecStart = "${watchdogScript}/bin/samba-watchdog";
-          };
-        };
+        samba-watchdog = watchdogUnit.service;
       })
     ];
 
-    systemd.timers.samba-watchdog = mkIf sCfg.watchdog.enable {
-      description = "Timer for Samba health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = sCfg.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.samba-watchdog = mkIf sCfg.watchdog.enable watchdogUnit.timer;
   };
 }

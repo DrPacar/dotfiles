@@ -40,10 +40,7 @@ in {
 
     authorizedKeys = mkOption {
       type = types.listOf types.str;
-      default = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEK+FcUtXmUuiDkdlye5eDnlWipnPwzQmBFVGogWvUlM luka@raindrop"
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9ahMh0Tcn58e2gANWRpyECO/zGO/At2tk7eD70KGxl luka@lighthouse"
-      ];
+      default = [];
       description = "Authorized SSH public keys for the admin user.";
     };
 

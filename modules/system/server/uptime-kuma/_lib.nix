@@ -43,7 +43,7 @@
 
   autoDiscoveredMonitors = lib.optionals uCfg.autoDiscover (
     # Arr Stack (Medien)
-    lib.optional (arrEnabled && arrCfg.jellyfin.enable) {
+    lib.optional (arrEnabled && (arrCfg.jellyfin.enable or false)) {
       name = "Jellyfin";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.jellyfin.port}/health";
@@ -52,7 +52,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.seerr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.seerr.enable or false)) {
       name = "Jellyseerr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.seerr.port}/api/v1/status";
@@ -61,7 +61,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.sonarr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.sonarr.enable or false)) {
       name = "Sonarr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.sonarr.port}/ping";
@@ -70,7 +70,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.radarr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.radarr.enable or false)) {
       name = "Radarr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.radarr.port}/ping";
@@ -79,7 +79,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.prowlarr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.prowlarr.enable or false)) {
       name = "Prowlarr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.prowlarr.port}/ping";
@@ -88,7 +88,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.bazarr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.bazarr.enable or false)) {
       name = "Bazarr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.bazarr.port}/ping";
@@ -97,7 +97,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.qbittorrent.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.qbittorrent.enable or false)) {
       name = "qBittorrent";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.qbittorrent.webuiPort}/";
@@ -106,7 +106,7 @@
       maxretries = 2;
       group = "Medien & Streaming";
     }
-    ++ lib.optional (arrEnabled && arrCfg.flaresolverr.enable) {
+    ++ lib.optional (arrEnabled && (arrCfg.flaresolverr.enable or false)) {
       name = "FlareSolverr";
       type = "http";
       url = "http://127.0.0.1:${toString arrCfg.flaresolverr.port}/";
@@ -203,17 +203,19 @@
     }
   );
 
-  networkMonitors = lib.optionals uCfg.defaultNetworkMonitors [
-    {
-      name = "Gateway (Router)";
-      type = "ping";
-      hostname = uCfg.gatewayIp;
-      interval = 30;
-      retry_interval = 30;
-      maxretries = 2;
-      group = "Netzwerk & Infrastruktur";
-    }
-    {
+  networkMonitors =
+    lib.optionals (uCfg.defaultNetworkMonitors && uCfg.gatewayIp != null) [
+      {
+        name = "Gateway (Router)";
+        type = "ping";
+        hostname = uCfg.gatewayIp;
+        interval = 30;
+        retry_interval = 30;
+        maxretries = 2;
+        group = "Netzwerk & Infrastruktur";
+      }
+    ]
+    ++ lib.optional uCfg.defaultNetworkMonitors {
       name = "Internet (Cloudflare)";
       type = "ping";
       hostname = "1.1.1.1";
@@ -221,8 +223,7 @@
       retry_interval = 30;
       maxretries = 2;
       group = "Netzwerk & Infrastruktur";
-    }
-  ];
+    };
 
   allMonitors = autoDiscoveredMonitors ++ networkMonitors ++ uCfg.extraMonitors;
 
@@ -270,8 +271,6 @@
   };
 in {
   inherit
-    externalUrl
-    localUrl
     dbPath
     notifyBin
     syncConfig

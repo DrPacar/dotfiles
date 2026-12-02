@@ -4,6 +4,12 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
   cfg = config.server;
 in {
   options.server.samba = {
@@ -131,72 +137,26 @@ in {
       };
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on system-samba.slice.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 60;
-        description = "Systemd CPUWeight for system-samba.slice.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 70;
-        description = "Systemd IOWeight for system-samba.slice.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "512M";
-        description = "Systemd MemoryHigh throttle threshold for system-samba.slice.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "1G";
-        description = "Systemd MemoryMax hard ceiling for system-samba.slice.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "system-samba.slice";
+      cpuWeight = 60;
+      ioWeight = 70;
+      memoryHigh = "512M";
+      memoryMax = "1G";
     };
 
     cli.enable = mkEnableOption "samba-ctl CLI helper for status, health checks, sessions, and logs" // {default = true;};
 
-    watchdog = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable periodic Samba health checks with automatic recovery and alerts.";
-      };
-
-      interval = mkOption {
-        type = types.str;
-        default = "3m";
-        description = "Interval between Samba watchdog checks.";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive failed SMB probes before samba-smbd.service is restarted.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Samba SMB";
+      interval = "3m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Send failure and recovery notifications via server.notify when enabled.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Optional custom notification command accepting '<message>' '<tag>'.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "Samba";
     };
 
     extraGlobalConfig = mkOption {
@@ -262,16 +222,7 @@ in {
           };
         };
       }));
-      default = {
-        data = {
-          path = "/data";
-          comment = "Data Storage";
-          readOnly = false;
-          guestOk = true;
-          forceUser = cfg.adminUser;
-          forceGroup = "users";
-        };
-      };
+      default = {};
       description = "Declarative specification of Samba shares.";
     };
   };

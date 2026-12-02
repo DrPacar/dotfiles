@@ -5,7 +5,7 @@
 }: let
   inherit (lib) mkOption types;
   cfg = config.server.arr;
-  notifyCfg = config.server.notify;
+  notifyCfg = config.server.notify or {};
 in {
   options.server.arr.notifications = {
     enable = mkOption {
@@ -33,7 +33,7 @@ in {
         then "https://${cfg.jellyfin.subdomain}.${cfg.domain}"
         else if config.server.domain != null
         then "https://${cfg.jellyfin.subdomain}.${config.server.domain}"
-        else "http://${config.networking.hostName}:8096";
+        else "http://${config.networking.hostName}:${toString (cfg.jellyfin.port or 8096)}";
       description = "Public Jellyfin URL embedded in download completion notifications.";
     };
   };

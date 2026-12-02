@@ -1,5 +1,10 @@
-{lib, ...}: let
-  inherit (lib) mkEnableOption mkOption types;
+{
+  config,
+  lib,
+  ...
+}: let
+  inherit (lib) mkOption types;
+  inherit (import ../_lib.nix) mkResourceOptions;
 in {
   options.server.dashboard = {
     enable = mkOption {
@@ -10,8 +15,8 @@ in {
 
     port = mkOption {
       type = types.port;
-      default = 80;
-      description = "HTTP port on which Caddy listens for the dashboard.";
+      default = config.server.caddy.httpPort or 80;
+      description = "HTTP port reflected in dashboard service links (mirrors server.caddy.httpPort by default).";
     };
 
     apiPort = mkOption {
@@ -23,7 +28,7 @@ in {
     addHostsEntries = mkOption {
       type = types.bool;
       default = true;
-      description = "Whether to automatically add /etc/hosts entries mapping all subdomains to 127.0.0.1.";
+      description = "Whether to automatically add /etc/hosts entries mapping all local subdomains to 127.0.0.1.";
     };
 
     storagePaths = mkOption {
@@ -35,36 +40,17 @@ in {
     hiddenServices = mkOption {
       type = types.listOf types.str;
       default = [];
-      example = ["flaresolverr"];
+      example = ["vaultwarden"];
       description = "Optional list of serviceKey names to exclude from dashboard UI cards while keeping reverse-proxy routing active.";
     };
 
-    resources = {
-      enable = mkEnableOption "systemd cgroup limits for server-dashboard-api" // {default = true;};
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 40;
-        description = "Systemd CPUWeight for server-dashboard-api.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 40;
-        description = "Systemd IOWeight for server-dashboard-api.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "64M";
-        description = "Systemd MemoryHigh threshold for server-dashboard-api.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "128M";
-        description = "Systemd MemoryMax ceiling for server-dashboard-api.service.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "server-dashboard-api.service";
+      cpuWeight = 40;
+      ioWeight = 40;
+      memoryHigh = "64M";
+      memoryMax = "128M";
     };
   };
 }

@@ -49,14 +49,9 @@
       then "1"
       else "0";
     BESZEL_AGENT_PORT = toString bzCfg.agent.port;
-    BESZEL_HOST_NAME = config.networking.hostName;
   };
 in {
   inherit
-    dataDir
-    dbPath
-    appUrl
-    localUrl
     agentEnabled
     syncPayload
     commonEnv

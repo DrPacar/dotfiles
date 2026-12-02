@@ -32,6 +32,7 @@
       enable = true;
       lanIp = "192.168.0.2";
       tailscaleIp = "100.64.0.1";
+      routerIp = "192.168.0.1";
       rewrites = [
         {
           domain = "haven";
@@ -72,6 +73,14 @@
       interfaces = ["lo" "eno1" "tailscale0"];
       hostsAllow = ["127." "192.168.0." "100.64.0.0/10"];
       wsddInterface = "eno1";
+      shares.data = {
+        path = "/data";
+        comment = "Data Storage";
+        readOnly = false;
+        guestOk = true;
+        forceUser = "luka";
+        forceGroup = "users";
+      };
     };
 
     immich = {
@@ -92,6 +101,8 @@
     uptime-kuma = {
       enable = true;
       subdomain = "status";
+      gatewayIp = "192.168.0.1";
+      notifications.ntfy.name = "Haven Alerts";
     };
 
     beszel = {
@@ -106,6 +117,12 @@
     notify = {
       enable = true;
       subdomain = "notify";
+      exemptHosts = [
+        "127.0.0.1"
+        "::1"
+        "192.168.0.0/24"
+        "100.64.0.0/10"
+      ];
     };
 
     # Media automation stack (Arr Stack)

@@ -20,7 +20,6 @@ in {
         User = bazarrUser;
         Group = cfg.mediaGroup;
         StateDirectory = "bazarr";
-        Slice = "arr.slice";
       };
 
       script = ''

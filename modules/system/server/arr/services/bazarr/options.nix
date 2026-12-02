@@ -1,10 +1,5 @@
-{
-  config,
-  lib,
-  ...
-}: let
+{lib, ...}: let
   inherit (lib) mkOption types;
-  cfg = config.server.arr;
 in {
   options.server.arr.bazarr = {
     enable = mkOption {

@@ -52,7 +52,7 @@
     text = builtins.readFile ./scripts/system-vpn.sh;
   };
 in {
-  config = mkIf cfg.enable {
+  config = mkIf (cfg.enable && cfg.cli.enable) {
     # Expose only the unified 'system-vpn' management command to PATH;
     # vpn-status and vpn-bypass remain encapsulated inside it.
     environment.systemPackages = [

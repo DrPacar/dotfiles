@@ -4,7 +4,7 @@
   lib,
   ...
 }: let
-  inherit (lib) mkIf optionalAttrs;
+  inherit (lib) mkIf;
   cfg = config.server.arr;
 
   # Filter services that are selected in the backup list AND currently enabled in the arr stack
@@ -47,15 +47,11 @@ in {
     # Oneshot service for backup execution
     systemd.services.arr-backup = {
       description = "Automated Arr Stack database and configuration backup";
-      serviceConfig =
-        {
-          Type = "oneshot";
-          User = "root";
-          ExecStart = "${backupScript}/bin/arr-backup --dest-dir '${cfg.backup.destDir}' --media-group '${cfg.mediaGroup}' --retention-days ${toString cfg.backup.retentionDays} --services '${lib.concatStringsSep " " activeBackupServices}'";
-        }
-        // optionalAttrs (cfg.resources.enable) {
-          Slice = "arr.slice";
-        };
+      serviceConfig = {
+        Type = "oneshot";
+        User = "root";
+        ExecStart = "${backupScript}/bin/arr-backup --dest-dir '${cfg.backup.destDir}' --media-group '${cfg.mediaGroup}' --retention-days ${toString cfg.backup.retentionDays} --services '${lib.concatStringsSep " " activeBackupServices}'";
+      };
     };
 
     # Timer triggering periodic execution

@@ -9,6 +9,7 @@
   notifyCfg = cfg.notify;
   authCfg = notifyCfg.auth;
   ntfy = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkResourceServiceConfig;
   ntfyPkg = config.services.ntfy-sh.package or pkgs.ntfy-sh;
 
   ntfyServeAuthWrapper = pkgs.writeShellApplication {
@@ -66,9 +67,8 @@ in {
       }
     ];
 
-    # Share write-only publish token with media-stack writers (sonarr, radarr, qbittorrent) & root
-    sops.secrets.ntfy_publish_token = mkIf authCfg.enable {
-      group = "media";
+    sops.secrets.ntfy_publish_token = mkIf (authCfg.enable && authCfg.manageSecret) {
+      group = authCfg.tokenGroup;
       mode = "0440";
       restartUnits = ["ntfy-sh.service"];
     };
@@ -105,12 +105,7 @@ in {
           Restart = "on-failure";
           RestartSec = "5s";
         }
-        (mkIf notifyCfg.resources.enable {
-          CPUWeight = notifyCfg.resources.cpuWeight;
-          IOWeight = notifyCfg.resources.ioWeight;
-          MemoryHigh = notifyCfg.resources.memoryHigh;
-          MemoryMax = notifyCfg.resources.memoryMax;
-        })
+        (mkResourceServiceConfig lib notifyCfg.resources)
         (mkIf authCfg.enable {
           LoadCredential = [
             "ntfy-admin-pass:${authCfg.passwordFile}"

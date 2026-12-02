@@ -2,7 +2,6 @@
 set -euo pipefail
 
 : "${CADDY_ADMIN_URL:=http://127.0.0.1:2019}"
-: "${CADDY_DASHBOARD_PORT:=80}"
 : "${CADDY_LOCAL_URL:=http://127.0.0.1}"
 : "${CADDY_EXTERNAL_URL:=http://127.0.0.1}"
 : "${CADDY_CERT_DOMAINS:=}"

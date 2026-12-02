@@ -11,11 +11,9 @@ import argparse
 import json
 import logging
 import os
-import re
 import socket
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 from typing import Optional, Tuple
 

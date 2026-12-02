@@ -72,8 +72,6 @@ in {
     systemVpnIface
     systemVpnBypassActive
     systemVpnBypassGroup
-    adguardUrl
-    notifyBin
     commonEnv
     ;
 }

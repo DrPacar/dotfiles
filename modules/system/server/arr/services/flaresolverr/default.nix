@@ -29,7 +29,6 @@ in {
       serviceConfig = {
         MemoryHigh = cfg.flaresolverr.memoryHigh;
         MemoryMax = cfg.flaresolverr.memoryMax;
-        Slice = "arr.slice";
         Restart = "always";
         RestartSec = 5;
       };

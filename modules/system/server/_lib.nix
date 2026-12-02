@@ -1,4 +1,4 @@
-# Shared helper functions across server modules (notification dispatch wrapper).
+# Shared helper builders across server modules (notifications, resource limits, watchdogs, URLs).
 # Prefixed with '_' so lib/mod.nix does not auto-import this helper directly as a NixOS module.
 {
   mkNotifyBin = {
@@ -73,4 +73,153 @@
       };
     in "${defaultHandler}/bin/${name}"
     else "";
+
+  mkResourceOptions = {
+    lib,
+    serviceName,
+    cpuWeight ? 50,
+    ioWeight ? 50,
+    memoryHigh,
+    memoryMax,
+    extraOptions ? {},
+  }: let
+    inherit (lib) mkOption types;
+  in
+    {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on ${serviceName}.";
+      };
+
+      cpuWeight = mkOption {
+        type = types.ints.between 1 10000;
+        default = cpuWeight;
+        description = "Systemd CPUWeight for ${serviceName}.";
+      };
+
+      ioWeight = mkOption {
+        type = types.ints.between 1 10000;
+        default = ioWeight;
+        description = "Systemd IOWeight for ${serviceName}.";
+      };
+
+      memoryHigh = mkOption {
+        type = types.str;
+        default = memoryHigh;
+        description = "Systemd MemoryHigh throttle threshold for ${serviceName}.";
+      };
+
+      memoryMax = mkOption {
+        type = types.str;
+        default = memoryMax;
+        description = "Systemd MemoryMax hard ceiling for ${serviceName}.";
+      };
+    }
+    // extraOptions;
+
+  mkResourceServiceConfig = lib: resCfg:
+    lib.mkIf resCfg.enable {
+      CPUWeight = resCfg.cpuWeight;
+      IOWeight = resCfg.ioWeight;
+      MemoryHigh = resCfg.memoryHigh;
+      MemoryMax = resCfg.memoryMax;
+    };
+
+  mkNotificationOptions = {
+    lib,
+    config,
+    serviceName,
+    defaultEnable ? (config.server.notify.enable or false),
+    handlerExample ? "ntfy-send alerts \"${serviceName}: $1\"",
+  }: let
+    inherit (lib) mkOption types;
+  in {
+    enable = mkOption {
+      type = types.bool;
+      default = defaultEnable;
+      description = "Send alerts via local notification handler when ${serviceName} degrades or restarts.";
+    };
+
+    handler = mkOption {
+      type = types.nullOr (types.either types.str types.package);
+      default = null;
+      example = handlerExample;
+      description = "Optional custom notification handler script ($1 = message, $2 = ntfy tag). Defaults to server.notify when null.";
+    };
+  };
+
+  mkWatchdogOptions = {
+    lib,
+    serviceName,
+    interval ? "1m",
+    failureThreshold ? 3,
+    extraOptions ? {},
+  }: let
+    inherit (lib) mkEnableOption mkOption types;
+  in
+    {
+      enable = mkEnableOption "autonomous watchdog monitoring ${serviceName}" // {default = true;};
+
+      interval = mkOption {
+        type = types.str;
+        default = interval;
+        description = "Check interval in systemd calendar/time-span format.";
+      };
+
+      failureThreshold = mkOption {
+        type = types.ints.positive;
+        default = failureThreshold;
+        description = "Consecutive failed checks before restarting the service.";
+      };
+    }
+    // extraOptions;
+
+  mkWatchdogUnit = {
+    lib,
+    name,
+    runtimeDirectory ? name,
+    description,
+    timerDescription ? "Timer for ${name}",
+    script,
+    interval,
+    after ? [],
+  }: {
+    service =
+      {
+        inherit description;
+        serviceConfig = {
+          Type = "oneshot";
+          RuntimeDirectory = runtimeDirectory;
+          RuntimeDirectoryPreserve = "yes";
+          ExecStart = lib.getExe script;
+        };
+      }
+      // lib.optionalAttrs (after != []) {inherit after;};
+
+    timer = {
+      description = timerDescription;
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnBootSec = "2m";
+        OnUnitActiveSec = interval;
+        RandomizedDelaySec = "10s";
+      };
+    };
+  };
+
+  mkExternalUrl = {
+    config,
+    subdomain,
+    port,
+  }: let
+    cfg = config.server;
+    hostName = config.networking.hostName;
+    tsEnabled = cfg.tailscale.enable or false;
+  in
+    if cfg.domain != null
+    then "https://${subdomain}.${cfg.domain}"
+    else if tsEnabled && cfg.tailscaleDomain != null
+    then "http://${subdomain}.${hostName}.${cfg.tailscaleDomain}"
+    else "http://127.0.0.1:${toString port}";
 }

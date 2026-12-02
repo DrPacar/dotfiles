@@ -8,6 +8,16 @@
   cfg = config.server;
   iCfg = cfg.immich;
   im = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkWatchdogUnit;
+
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "immich-watchdog";
+    description = "Health check and auto-recovery for Immich";
+    timerDescription = "Timer for Immich health check";
+    script = watchdogScript;
+    interval = iCfg.watchdog.interval;
+  };
 
   watchdogScript = pkgs.writeShellApplication {
     name = "immich-watchdog";
@@ -218,15 +228,7 @@ in {
         };
       })
       (mkIf iCfg.watchdog.enable {
-        immich-watchdog = {
-          description = "Health check and auto-recovery for Immich";
-          serviceConfig = {
-            Type = "oneshot";
-            RuntimeDirectory = "immich-watchdog";
-            RuntimeDirectoryPreserve = "yes";
-            ExecStart = "${watchdogScript}/bin/immich-watchdog";
-          };
-        };
+        immich-watchdog = watchdogUnit.service;
       })
       (mkIf iCfg.admin.enable {
         immich-bootstrap = {
@@ -246,14 +248,6 @@ in {
       })
     ];
 
-    systemd.timers.immich-watchdog = mkIf iCfg.watchdog.enable {
-      description = "Timer for Immich health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = iCfg.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.immich-watchdog = mkIf iCfg.watchdog.enable watchdogUnit.timer;
   };
 }
