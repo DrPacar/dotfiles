@@ -3,6 +3,11 @@
   secondaryMonitor = "desc:Samsung Electric Company LS24AG32x";
 in {
   displays = {
+    drmDevices = [
+      "/dev/dri/by-path/pci-0000:03:00.0-card" # AMD Radeon RX 6600 (Primary)
+      "/dev/dri/by-path/pci-0000:00:02.0-card" # Intel UHD 770 (Fallback)
+    ];
+
     monitors = [
       {
         output = primaryMonitor;

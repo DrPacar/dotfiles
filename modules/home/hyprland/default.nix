@@ -24,6 +24,7 @@
         // lib.optionalAttrs (w.default or false) {default = true;}
     )
     (osConfig.displays.workspaces or []);
+  drmDevices = osConfig.displays.drmDevices or [];
 in {
   wayland.windowManager.hyprland = {
     enable = true;
@@ -34,23 +35,26 @@ in {
       monitor = monitors;
       workspace_rule = workspaces;
 
-      env = map (pair: {_args = pair;}) [
-        ["XDG_CURRENT_DESKTOP" "Hyprland"]
-        ["XDG_SESSION_TYPE" "wayland"]
-        ["XDG_SESSION_DESKTOP" "Hyprland"]
-        ["QT_QPA_PLATFORM" "wayland;xcb"]
-        ["QT_WAYLAND_DISABLE_WINDOWDECORATION" "1"]
-        ["QT_AUTO_SCREEN_SCALE_FACTOR" "1"]
-        ["GDK_BACKEND" "wayland,x11,*"]
-        ["CLUTTER_BACKEND" "wayland"]
-        ["HYPRCURSOR_THEME" "Bibata-Modern-Classic"]
-        ["HYPRCURSOR_SIZE" "24"]
-        ["XCURSOR_THEME" "Bibata-Modern-Classic"]
-        ["XCURSOR_SIZE" "24"]
-        ["NIXOS_OZONE_WL" "1"]
-        ["ELECTRON_OZONE_PLATFORM_HINT" "auto"]
-        ["MOZ_ENABLE_WAYLAND" "1"]
-      ];
+      env = map (pair: {_args = pair;}) (
+        lib.optional (drmDevices != []) ["AQ_DRM_DEVICES" (lib.concatStringsSep ":" drmDevices)]
+        ++ [
+          ["XDG_CURRENT_DESKTOP" "Hyprland"]
+          ["XDG_SESSION_TYPE" "wayland"]
+          ["XDG_SESSION_DESKTOP" "Hyprland"]
+          ["QT_QPA_PLATFORM" "wayland;xcb"]
+          ["QT_WAYLAND_DISABLE_WINDOWDECORATION" "1"]
+          ["QT_AUTO_SCREEN_SCALE_FACTOR" "1"]
+          ["GDK_BACKEND" "wayland,x11,*"]
+          ["CLUTTER_BACKEND" "wayland"]
+          ["HYPRCURSOR_THEME" "Bibata-Modern-Classic"]
+          ["HYPRCURSOR_SIZE" "24"]
+          ["XCURSOR_THEME" "Bibata-Modern-Classic"]
+          ["XCURSOR_SIZE" "24"]
+          ["NIXOS_OZONE_WL" "1"]
+          ["ELECTRON_OZONE_PLATFORM_HINT" "auto"]
+          ["MOZ_ENABLE_WAYLAND" "1"]
+        ]
+      );
     };
   };
 }
