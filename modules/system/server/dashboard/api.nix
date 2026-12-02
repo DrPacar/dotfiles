@@ -21,7 +21,7 @@
       visibleServices)
   );
 
-  candidateStoragePaths = lib.unique (["/"] ++ dCfg.storagePaths);
+  candidateStoragePaths = lib.unique (["/"] ++ (cfg.storagePaths or []) ++ dCfg.storagePaths);
   storagePathsJson = builtins.toJSON candidateStoragePaths;
 
   externalInfraChecks = lib.optional (config.networking.systemVPN.enable or false) {
@@ -40,7 +40,7 @@
         then a.order < b.order
         else a.key < b.key
     )
-    (dCfg.infraChecks ++ externalInfraChecks);
+    ((cfg.infraChecks or []) ++ dCfg.infraChecks ++ externalInfraChecks);
 
   toInfraJsonItem = c:
     {

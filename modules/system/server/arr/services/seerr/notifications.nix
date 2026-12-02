@@ -6,7 +6,7 @@
 }: let
   inherit (lib) mkIf;
   cfg = config.server.arr;
-  notifyCfg = config.server.notify;
+  notifyCfg = config.server.notify or {};
   notifyTokenFile =
     if (notifyCfg.auth.enable or false)
     then (notifyCfg.auth.publishTokenFile or null)

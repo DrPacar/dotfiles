@@ -16,7 +16,10 @@ in {
       environment = {
         HOST = cfg.flaresolverr.host;
         PORT = toString cfg.flaresolverr.port;
-        TZ = config.time.timeZone or "Europe/Vienna";
+        TZ =
+          if (config.time.timeZone or null) != null
+          then config.time.timeZone
+          else "UTC";
         LOG_LEVEL = "info";
         LOG_HTML = "false";
         CAPTCHA_SOLVER = "none";

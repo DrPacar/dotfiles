@@ -102,7 +102,7 @@ in {
 
     systemd.timers.postgres-watchdog = mkIf pCfg.watchdog.enable watchdogUnit.timer;
 
-    server.dashboard.infraChecks = [
+    server.infraChecks = [
       {
         key = "postgresql";
         label = "PostgreSQL";
