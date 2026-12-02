@@ -7,7 +7,7 @@
   inherit (lib) elem genAttrs hasPrefix mkDefault mkForce mkIf mkMerge mkOptionDefault optional removeSuffix toList;
   cfg = config.networking.systemVPN;
   vpn = import ./_lib.nix {inherit config lib;};
-  inherit (import ../_lib.nix) mkNotifyBin;
+  inherit (import ../../server/_lib.nix) mkNotifyBin;
 
   nmIface = iface: "interface-name:${vpn.normalizeIface iface}";
 
@@ -214,25 +214,6 @@ in {
         OnUnitActiveSec = cfg.watchdog.interval;
         RandomizedDelaySec = "10s";
       };
-    };
-
-    server.dashboard.infraChecks = [
-      {
-        key = "system-vpn";
-        label = "System-VPN";
-        type = "iface";
-        iface = cfg.interfaceName;
-        order = 40;
-      }
-    ];
-
-    server.checks.system-vpn = mkIf cfg.cli.enable {
-      enable = true;
-      order = 10;
-      label = "system-vpn check";
-      command = ["system-vpn" "check"];
-      needsRoot = true;
-      requireRoot = true;
     };
   };
 }

@@ -24,6 +24,15 @@
   candidateStoragePaths = lib.unique (["/"] ++ dCfg.storagePaths);
   storagePathsJson = builtins.toJSON candidateStoragePaths;
 
+  externalInfraChecks = lib.optional (config.networking.systemVPN.enable or false) {
+    key = "system-vpn";
+    label = "System-VPN";
+    type = "iface";
+    port = null;
+    iface = config.networking.systemVPN.interfaceName;
+    order = 40;
+  };
+
   sortedInfraChecks =
     lib.sort (
       a: b:
@@ -31,7 +40,7 @@
         then a.order < b.order
         else a.key < b.key
     )
-    dCfg.infraChecks;
+    (dCfg.infraChecks ++ externalInfraChecks);
 
   toInfraJsonItem = c:
     {
