@@ -8,10 +8,17 @@
   cfg = config.server;
   arrCfg = cfg.arr or {};
 
-  # External non-server modules (backup, network shares) are appended here when enabled
-  # so they never have to assume server.checks options exist on client hosts.
+  # External non-server modules (systemVPN, backup, network shares) are appended here when
+  # enabled so they never have to assume server.checks options exist on client hosts.
   extraChecks =
-    lib.optional ((config.backup.enable or false) && (config.backup.cli.enable or true)) {
+    lib.optional ((config.networking.systemVPN.enable or false) && (config.networking.systemVPN.cli.enable or true)) {
+      label = "system-vpn check";
+      order = 10;
+      command = ["system-vpn" "check"];
+      needsRoot = true;
+      requireRoot = true;
+    }
+    ++ lib.optional ((config.backup.enable or false) && (config.backup.cli.enable or true)) {
       label = "backup check";
       order = 900;
       command = ["backup" "health"];
