@@ -261,5 +261,12 @@ in {
       arrStatusPkg
       arrCliPkg
     ];
+
+    server.checks.arr-services = {
+      enable = true;
+      order = 40;
+      label = "arr services";
+      command = ["arr" "check" "--services"];
+    };
   };
 }

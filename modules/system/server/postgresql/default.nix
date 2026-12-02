@@ -101,5 +101,37 @@ in {
     ];
 
     systemd.timers.postgres-watchdog = mkIf pCfg.watchdog.enable watchdogUnit.timer;
+
+    server.dashboard.infraChecks = [
+      {
+        key = "postgresql";
+        label = "PostgreSQL";
+        type = "tcp";
+        port = pCfg.port;
+        order = 10;
+      }
+    ];
+
+    server.services.postgresql = {
+      name = "PostgreSQL";
+      port = pCfg.port;
+      monitors = [
+        {
+          name = "PostgreSQL";
+          type = "port";
+          hostname = "127.0.0.1";
+          port = pCfg.port;
+          retryInterval = 30;
+          group = "Netzwerk & Infrastruktur";
+          order = 140;
+        }
+      ];
+      check = {
+        enable = pCfg.cli.enable;
+        order = 110;
+        label = "postgres check";
+        command = ["postgres-ctl" "check"];
+      };
+    };
   };
 }

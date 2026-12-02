@@ -369,5 +369,46 @@ in {
         ];
       };
     };
+
+    server.services.adguard = {
+      name = "AdGuard Home";
+      port = cfg.adguard.port;
+      subdomain = cfg.adguard.subdomain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 40;
+        category = "Netzwerk & Sicherheit";
+        desc = "Zentraler DNS-Resolver mit Tracking- & Werbeblocker, lokalen Split-DNS-Rewrites und Query-Analyse.";
+        color = "#68bc71";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "AdGuard Home";
+          type = "http";
+          path = "/";
+          group = "Netzwerk & Infrastruktur";
+          order = 160;
+        }
+        {
+          name = "AdGuard DNS";
+          type = "dns";
+          hostname = "google.com";
+          dnsResolveServer = "127.0.0.1";
+          dnsResolveType = "A";
+          interval = 30;
+          retryInterval = 30;
+          group = "Netzwerk & Infrastruktur";
+          order = 170;
+        }
+      ];
+      check = {
+        enable = true;
+        order = 50;
+        label = "adguard check";
+        command = ["adguard" "check"];
+      };
+    };
   };
 }

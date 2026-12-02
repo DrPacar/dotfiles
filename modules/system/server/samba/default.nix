@@ -222,5 +222,37 @@ in {
     ];
 
     systemd.timers.samba-watchdog = mkIf sCfg.watchdog.enable watchdogUnit.timer;
+
+    server.dashboard.infraChecks = [
+      {
+        key = "samba";
+        label = "Samba SMB";
+        type = "tcp";
+        port = 445;
+        order = 20;
+      }
+    ];
+
+    server.services.samba = {
+      name = "Samba SMB";
+      port = 445;
+      monitors = [
+        {
+          name = "Samba SMB";
+          type = "port";
+          hostname = "127.0.0.1";
+          port = 445;
+          retryInterval = 30;
+          group = "Netzwerk & Infrastruktur";
+          order = 150;
+        }
+      ];
+      check = {
+        enable = sCfg.cli.enable;
+        order = 120;
+        label = "samba check";
+        command = ["samba-ctl" "check"];
+      };
+    };
   };
 }

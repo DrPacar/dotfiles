@@ -8,9 +8,7 @@
 }: let
   cfg = config.server;
   uCfg = cfg.uptime-kuma;
-  arrCfg = cfg.arr or {};
-  arrEnabled = arrCfg.enable or false;
-  inherit (import ../_lib.nix) mkNotifyBin;
+  inherit (import ../_lib.nix) mkNotifyBin getServiceMonitors;
 
   hostName = config.networking.hostName;
   tsEnabled = cfg.tailscale.enable or false;
@@ -20,9 +18,9 @@
     else null;
 
   portSuffix =
-    if (cfg.dashboard.port or 80) == 80
+    if (cfg.caddy.httpPort or 80) == 80
     then ""
-    else ":${toString cfg.dashboard.port}";
+    else ":${toString cfg.caddy.httpPort}";
 
   externalUrl =
     if cfg.domain != null
@@ -41,167 +39,7 @@
     title = "Uptime Kuma";
   };
 
-  autoDiscoveredMonitors = lib.optionals uCfg.autoDiscover (
-    # Arr Stack (Medien)
-    lib.optional (arrEnabled && (arrCfg.jellyfin.enable or false)) {
-      name = "Jellyfin";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.jellyfin.port}/health";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.seerr.enable or false)) {
-      name = "Jellyseerr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.seerr.port}/api/v1/status";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.sonarr.enable or false)) {
-      name = "Sonarr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.sonarr.port}/ping";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.radarr.enable or false)) {
-      name = "Radarr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.radarr.port}/ping";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.prowlarr.enable or false)) {
-      name = "Prowlarr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.prowlarr.port}/ping";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.bazarr.enable or false)) {
-      name = "Bazarr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.bazarr.port}/ping";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.qbittorrent.enable or false)) {
-      name = "qBittorrent";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.qbittorrent.webuiPort}/";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    ++ lib.optional (arrEnabled && (arrCfg.flaresolverr.enable or false)) {
-      name = "FlareSolverr";
-      type = "http";
-      url = "http://127.0.0.1:${toString arrCfg.flaresolverr.port}/";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Medien & Streaming";
-    }
-    # Central Server Services
-    ++ lib.optional (cfg.vaultwarden.enable or false) {
-      name = "Vaultwarden";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.vaultwarden.port}/alive";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Server & Cloud";
-    }
-    ++ lib.optional (cfg.immich.enable or false) {
-      name = "Immich";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.immich.port}/api/server/ping";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Server & Cloud";
-    }
-    ++ lib.optional (cfg.paperless.enable or false) {
-      name = "Paperless-ngx";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.paperless.port}/";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Server & Cloud";
-    }
-    ++ lib.optional (cfg.beszel.enable or false) {
-      name = "Beszel";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.beszel.port}/api/health";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Server & Cloud";
-    }
-    ++ lib.optional (cfg.notify.enable or false) {
-      name = "Ntfy";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.notify.port}/v1/health";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Server & Cloud";
-    }
-    ++ lib.optional (cfg.postgresql.enable or false) {
-      name = "PostgreSQL";
-      type = "port";
-      hostname = "127.0.0.1";
-      port = cfg.postgresql.port;
-      interval = 60;
-      retry_interval = 30;
-      maxretries = 2;
-      group = "Netzwerk & Infrastruktur";
-    }
-    ++ lib.optional (cfg.samba.enable or false) {
-      name = "Samba SMB";
-      type = "port";
-      hostname = "127.0.0.1";
-      port = 445;
-      interval = 60;
-      retry_interval = 30;
-      maxretries = 2;
-      group = "Netzwerk & Infrastruktur";
-    }
-    ++ lib.optional (cfg.adguard.enable or false) {
-      name = "AdGuard Home";
-      type = "http";
-      url = "http://127.0.0.1:${toString cfg.adguard.port}/";
-      interval = 60;
-      retry_interval = 60;
-      maxretries = 2;
-      group = "Netzwerk & Infrastruktur";
-    }
-    ++ lib.optional (cfg.adguard.enable or false) {
-      name = "AdGuard DNS";
-      type = "dns";
-      hostname = "google.com";
-      dns_resolve_server = "127.0.0.1";
-      dns_resolve_type = "A";
-      interval = 30;
-      retry_interval = 30;
-      maxretries = 2;
-      group = "Netzwerk & Infrastruktur";
-    }
-  );
+  autoDiscoveredMonitors = lib.optionals uCfg.autoDiscover (getServiceMonitors {inherit lib config;});
 
   networkMonitors =
     lib.optionals (uCfg.defaultNetworkMonitors && uCfg.gatewayIp != null) [

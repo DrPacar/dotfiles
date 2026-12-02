@@ -31,7 +31,7 @@
     };
   };
 
-  plainSubdomainVhosts = lib.foldl' lib.mergeAttrs {} (map mkPlainSubdomainVhost cd.servicesList);
+  plainSubdomainVhosts = lib.foldl' lib.mergeAttrs {} (map mkPlainSubdomainVhost cd.proxyServices);
 
   plainDashboardVhost = let
     dashboardHostsList = lib.unique (
@@ -111,7 +111,10 @@
   };
 
   mkCustomDomainSubVhost = s: let
-    targetDomain = s.domain or cd.customDomain;
+    targetDomain =
+      if (s.domain or null) != null
+      then s.domain
+      else cd.customDomain;
     allSubNames = lib.unique ([s.subdomain] ++ (s.aliases or []));
     httpsHosts = map (sub: "https://${sub}.${targetDomain}") allSubNames;
     httpHosts = map (sub: "http://${sub}.${targetDomain}${cd.portSuffix}") allSubNames;
@@ -135,8 +138,15 @@
   };
 
   customDomainSubdomainVhosts = mkIf (cd.customDomain != null) (
-    lib.foldl' lib.mergeAttrs {} (map mkCustomDomainSubVhost cd.servicesList)
+    lib.foldl' lib.mergeAttrs {} (map mkCustomDomainSubVhost cd.proxyServices)
   );
+
+  caddyCheck = mkIf cCfg.cli.enable {
+    enable = true;
+    order = 140;
+    label = "caddy check";
+    command = ["caddy-ctl" "check"];
+  };
 
   watchdogScript = pkgs.writeShellApplication {
     name = "caddy-watchdog";
@@ -253,5 +263,7 @@ in {
     ];
 
     systemd.timers.caddy-watchdog = mkIf cCfg.watchdog.enable watchdogUnit.timer;
+
+    server.checks.caddy = caddyCheck;
   };
 }

@@ -4,13 +4,12 @@
   pkgs,
   ...
 }: let
-  inherit (lib) mkIf optional optionals;
+  inherit (lib) mkIf;
+  inherit (import ../_lib.nix) getDashboardServices;
   cfg = config.server;
   dCfg = cfg.dashboard;
-  arrCfg = cfg.arr or {};
-  arrEnabled = arrCfg.enable or false;
 
-  servicesList = import ./_services.nix {inherit lib config;};
+  servicesList = getDashboardServices {inherit lib config;};
   hidden = dCfg.hiddenServices or [];
   visibleServices = builtins.filter (s: !(builtins.elem s.serviceKey hidden)) servicesList;
 
@@ -22,48 +21,41 @@
       visibleServices)
   );
 
-  candidateStoragePaths = lib.unique (
-    ["/"]
-    ++ optionals arrEnabled [arrCfg.dataDir]
-    ++ optionals (cfg.immich.enable or false) [(toString cfg.immich.mediaLocation)]
-    ++ dCfg.storagePaths
-  );
-
+  candidateStoragePaths = lib.unique (["/"] ++ dCfg.storagePaths);
   storagePathsJson = builtins.toJSON candidateStoragePaths;
 
-  infraChecks =
-    optional (cfg.postgresql.enable or false) {
-      key = "postgresql";
-      label = "PostgreSQL";
-      type = "tcp";
-      port = cfg.postgresql.port;
-    }
-    ++ optional (cfg.samba.enable or false) {
-      key = "samba";
-      label = "Samba SMB";
-      type = "tcp";
-      port = 445;
-    }
-    ++ optional (cfg.tailscale.enable or false) {
-      key = "tailscale";
-      label = "Tailscale";
-      type = "iface";
-      iface = config.services.tailscale.interfaceName;
-    }
-    ++ optional (config.networking.systemVPN.enable or false) {
-      key = "system-vpn";
-      label = "System-VPN";
-      type = "iface";
-      iface = config.networking.systemVPN.interfaceName;
-    }
-    ++ optional (arrEnabled && (arrCfg.vpn.enable or false)) {
-      key = "arr-vpn";
-      label = "ProtonVPN (Arr)";
-      type = "iface";
-      iface = "${arrCfg.vpn.namespace}-br";
-    };
+  sortedInfraChecks =
+    lib.sort (
+      a: b:
+        if a.order != b.order
+        then a.order < b.order
+        else a.key < b.key
+    )
+    dCfg.infraChecks;
 
-  infraJson = builtins.toJSON infraChecks;
+  toInfraJsonItem = c:
+    {
+      inherit (c) key label type;
+    }
+    // lib.optionalAttrs (c.port != null) {inherit (c) port;}
+    // lib.optionalAttrs (c.iface != null) {inherit (c) iface;};
+
+  infraJson = builtins.toJSON (map toInfraJsonItem sortedInfraChecks);
+
+  dashboardCheckScript = pkgs.writeShellApplication {
+    name = "dashboard-check";
+    runtimeInputs = with pkgs; [
+      systemd
+      curl
+      gnugrep
+    ];
+    text = ''
+      systemctl is-active --quiet server-dashboard-api.service || exit 1
+      body=$(curl -fsS -m 5 "http://127.0.0.1:${toString dCfg.apiPort}/api/stats" || true)
+      printf '%s' "$body" | grep -q '"system"' || exit 1
+      echo "[PASS] Dashboard telemetry API healthy (port ${toString dCfg.apiPort})"
+    '';
+  };
 in {
   config = mkIf (cfg.enable && dCfg.enable) {
     systemd.services.server-dashboard-api = {
@@ -86,6 +78,13 @@ in {
           MemoryHigh = dCfg.resources.memoryHigh;
           MemoryMax = dCfg.resources.memoryMax;
         };
+    };
+
+    server.checks.dashboard = {
+      enable = true;
+      order = 145;
+      label = "dashboard check";
+      command = ["${lib.getExe dashboardCheckScript}"];
     };
   };
 }

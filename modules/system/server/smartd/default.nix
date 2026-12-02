@@ -52,5 +52,12 @@ in {
     };
 
     systemd.services.smartd.serviceConfig = mkResourceServiceConfig lib sCfg.resources;
+
+    server.checks.smartd = mkIf sCfg.cli.enable {
+      enable = true;
+      order = 150;
+      label = "smartd check";
+      command = ["smartd-ctl" "check"];
+    };
   };
 }

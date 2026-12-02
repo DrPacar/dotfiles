@@ -222,4 +222,98 @@
     else if tsEnabled && cfg.tailscaleDomain != null
     then "http://${subdomain}.${hostName}.${cfg.tailscaleDomain}"
     else "http://127.0.0.1:${toString port}";
+
+  # Registry helpers backed by options.server.services
+  getProxyServices = {
+    lib,
+    config,
+  }: let
+    services = builtins.attrValues (config.server.services or {});
+    eligible = builtins.filter (s: s.enable && s.proxy.enable && s.port != null && s.subdomain != null) services;
+  in
+    lib.sort (
+      a: b:
+        if a.dashboard.order != b.dashboard.order
+        then a.dashboard.order < b.dashboard.order
+        else a.serviceKey < b.serviceKey
+    )
+    eligible;
+
+  getDashboardServices = {
+    lib,
+    config,
+  }: let
+    services = builtins.attrValues (config.server.services or {});
+    eligible = builtins.filter (s: s.enable && s.dashboard.enable && s.port != null && s.subdomain != null) services;
+    sorted =
+      lib.sort (
+        a: b:
+          if a.dashboard.order != b.dashboard.order
+          then a.dashboard.order < b.dashboard.order
+          else a.serviceKey < b.serviceKey
+      )
+      eligible;
+  in
+    map (s: {
+      inherit (s) name serviceKey subdomain aliases domain port;
+      inherit (s.dashboard) category desc color icon;
+    })
+    sorted;
+
+  getServiceMonitors = {
+    lib,
+    config,
+  }: let
+    services = builtins.attrValues (config.server.services or {});
+    activeServices = builtins.filter (s: s.enable) services;
+    rawMonitors =
+      lib.concatMap (
+        svc:
+          map (m: m // {inherit svc;}) (builtins.filter (m: m.enable) svc.monitors)
+      )
+      activeServices;
+    sorted =
+      lib.sort (
+        a: b:
+          if a.order != b.order
+          then a.order < b.order
+          else a.name < b.name
+      )
+      rawMonitors;
+    toKumaMonitor = m:
+      if m.type == "http"
+      then {
+        inherit (m) name type interval group;
+        url =
+          if m.url != null
+          then m.url
+          else "http://127.0.0.1:${toString m.svc.port}${m.path}";
+        retry_interval = m.retryInterval;
+        maxretries = m.maxRetries;
+      }
+      else if m.type == "port"
+      then {
+        inherit (m) name type hostname interval group;
+        port =
+          if m.port != null
+          then m.port
+          else m.svc.port;
+        retry_interval = m.retryInterval;
+        maxretries = m.maxRetries;
+      }
+      else if m.type == "dns"
+      then {
+        inherit (m) name type hostname interval group;
+        dns_resolve_server = m.dnsResolveServer;
+        dns_resolve_type = m.dnsResolveType;
+        retry_interval = m.retryInterval;
+        maxretries = m.maxRetries;
+      }
+      else {
+        inherit (m) name type hostname interval group;
+        retry_interval = m.retryInterval;
+        maxretries = m.maxRetries;
+      };
+  in
+    map toKumaMonitor sorted;
 }

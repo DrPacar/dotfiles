@@ -4,6 +4,7 @@
   ...
 }: let
   inherit (lib) mkIf;
+  inherit (import ../_lib.nix) getProxyServices;
   cfg = config.server;
   dCfg = cfg.dashboard;
 
@@ -19,7 +20,7 @@
     [hostName]
     ++ lib.optional (tailscaleFqdn != null) tailscaleFqdn;
 
-  servicesList = import ./_services.nix {inherit lib config;};
+  proxyServices = getProxyServices {inherit lib config;};
 
   allSubdomainNames = lib.unique (
     lib.flatten (
@@ -29,7 +30,7 @@
         in
           map (sub: map (d: "${sub}.${d}") localBaseDomains) allSubNames
       )
-      servicesList
+      proxyServices
     )
   );
 in {

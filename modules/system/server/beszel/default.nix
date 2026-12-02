@@ -106,5 +106,37 @@ in {
         '';
       };
     };
+
+    server.services.beszel = {
+      name = "Beszel";
+      port = bzCfg.port;
+      subdomain = bzCfg.subdomain;
+      aliases = ["system"];
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 20;
+        category = "Monitoring & Status";
+        desc = "Ressourcen-Telemetrie für CPU, Arbeitsspeicher, NVMe-I/O, Netzwerkdurchsatz und Systemd-Dienste.";
+        color = "#f59e0b";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Beszel";
+          type = "http";
+          path = "/api/health";
+          group = "Server & Cloud";
+          order = 120;
+        }
+      ];
+      check = {
+        enable = bzCfg.cli.enable;
+        order = 80;
+        label = "beszel check";
+        command = ["beszel-ctl" "check"];
+        needsRoot = true;
+      };
+    };
   };
 }
