@@ -208,5 +208,30 @@ in {
         };
       };
     };
+
+    server.services.bazarr = {
+      name = "Bazarr";
+      port = cfg.bazarr.port;
+      subdomain = cfg.bazarr.subdomain;
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 140;
+        category = "Untertitel";
+        desc = "Automatisierte Untertitel-Orchestrierung und Synchronisation für die gesamte Mediathek.";
+        color = "#a6e3a1";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Bazarr";
+          type = "http";
+          path = "/ping";
+          group = "Medien & Streaming";
+          order = 60;
+        }
+      ];
+    };
   };
 }

@@ -87,5 +87,15 @@ in {
     networking.firewall.trustedInterfaces = mkIf tsCfg.trustedInterface [
       config.services.tailscale.interfaceName
     ];
+
+    server.dashboard.infraChecks = [
+      {
+        key = "tailscale";
+        label = "Tailscale";
+        type = "iface";
+        iface = config.services.tailscale.interfaceName;
+        order = 30;
+      }
+    ];
   };
 }

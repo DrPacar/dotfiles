@@ -77,5 +77,7 @@ in {
           group = cfg.mediaGroup;
         };
       };
+
+    server.dashboard.storagePaths = [cfg.dataDir];
   };
 }

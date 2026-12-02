@@ -44,6 +44,30 @@ in {
       description = "Optional list of serviceKey names to exclude from dashboard UI cards while keeping reverse-proxy routing active.";
     };
 
+    infraChecks = mkOption {
+      type = types.listOf (types.submodule {
+        options = {
+          key = mkOption {type = types.str;};
+          label = mkOption {type = types.str;};
+          type = mkOption {type = types.enum ["tcp" "iface"];};
+          port = mkOption {
+            type = types.nullOr types.port;
+            default = null;
+          };
+          iface = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+          };
+          order = mkOption {
+            type = types.int;
+            default = 500;
+          };
+        };
+      });
+      default = [];
+      description = "Infrastructure status pills shown in the dashboard header strip.";
+    };
+
     resources = mkResourceOptions {
       inherit lib;
       serviceName = "server-dashboard-api.service";

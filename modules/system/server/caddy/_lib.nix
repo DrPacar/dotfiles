@@ -10,7 +10,7 @@
   cCfg = cfg.caddy;
   arrCfg = config.server.arr or {};
   dashboardEnabled = cfg.dashboard.enable or false;
-  inherit (import ../_lib.nix) mkNotifyBin;
+  inherit (import ../_lib.nix) mkNotifyBin getProxyServices getDashboardServices;
 
   hostName = config.networking.hostName;
   tsEnabled = cfg.tailscale.enable or false;
@@ -32,7 +32,8 @@
 
   mkHttpHost = host: "http://${host}${portSuffix}";
 
-  servicesList = import ../dashboard/_services.nix {inherit lib config;};
+  proxyServices = getProxyServices {inherit lib config;};
+  servicesList = getDashboardServices {inherit lib config;};
 
   dashboardWeb =
     if dashboardEnabled
@@ -112,9 +113,11 @@
       ]
     );
 
-  acmeDomains =
-    lib.optional (customDomain != null) customDomain
-    ++ lib.optional (customDomain != null && arrDomain != null && arrDomain != customDomain) arrDomain;
+  extraProxyDomains = lib.unique (lib.filter (d: d != null && d != customDomain) (map (s: s.domain) proxyServices));
+
+  acmeDomains = lib.optionals (customDomain != null) (
+    lib.unique ([customDomain] ++ extraProxyDomains ++ lib.optional (arrDomain != null) arrDomain)
+  );
 
   notifyBin = mkNotifyBin {
     inherit pkgs lib config;
@@ -143,7 +146,7 @@ in {
     arrDomain
     portSuffix
     mkHttpHost
-    servicesList
+    proxyServices
     mkLogFormat
     mkDashboardExtraConfig
     mkProxyExtraConfig

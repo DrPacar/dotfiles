@@ -91,5 +91,30 @@ in {
       openFirewall = cfg.jellyfin.openFirewall;
       apiKey = secretRef config.sops.secrets.arr_jellyfin_api_key.path;
     };
+
+    server.services.jellyfin = {
+      name = "Jellyfin";
+      port = cfg.jellyfin.port;
+      subdomain = cfg.jellyfin.subdomain;
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 90;
+        category = "Streaming & Mediathek";
+        desc = "Heimkino-Medienserver mit Intel QuickSync/VAAPI-Hardware-Transcoding für direktes Live-Streaming.";
+        color = "#89b4fa";
+        icon = ''<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.25a.75.75 0 0 1 .65.375l8.25 14.25a.75.75 0 0 1-.65 1.125h-4.5a.75.75 0 0 1-.65-.375L12 12.375l-3.1 5.25a.75.75 0 0 1-.65.375h-4.5a.75.75 0 0 1-.65-1.125l8.25-14.25A.75.75 0 0 1 12 2.25z"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Jellyfin";
+          type = "http";
+          path = "/health";
+          group = "Medien & Streaming";
+          order = 10;
+        }
+      ];
+    };
   };
 }

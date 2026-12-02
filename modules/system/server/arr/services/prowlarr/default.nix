@@ -53,5 +53,30 @@ in {
       Restart = "on-failure";
       RestartSec = "15s";
     };
+
+    server.services.prowlarr = {
+      name = "Prowlarr";
+      port = cfg.prowlarr.port;
+      subdomain = cfg.prowlarr.subdomain;
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 120;
+        category = "Indexer & Tracker";
+        desc = "Einheitlicher Indexer-Manager mit automatischer Synchronisation für Sonarr, Radarr und Bazarr.";
+        color = "#fab387";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Prowlarr";
+          type = "http";
+          path = "/ping";
+          group = "Medien & Streaming";
+          order = 50;
+        }
+      ];
+    };
   };
 }

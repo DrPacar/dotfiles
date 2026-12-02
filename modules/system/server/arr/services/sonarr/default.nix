@@ -69,5 +69,30 @@ in {
       Restart = "on-failure";
       RestartSec = "15s";
     };
+
+    server.services.sonarr = {
+      name = "Sonarr";
+      port = cfg.sonarr.port;
+      subdomain = cfg.sonarr.subdomain;
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 110;
+        category = "Serien";
+        desc = "Episoden-Planung, Qualitätsprofile und automatisiertes Release-Management für TV-Serien & Anime.";
+        color = "#94e2d5";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Sonarr";
+          type = "http";
+          path = "/ping";
+          group = "Medien & Streaming";
+          order = 30;
+        }
+      ];
+    };
   };
 }

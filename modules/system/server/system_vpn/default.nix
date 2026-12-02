@@ -215,5 +215,24 @@ in {
         RandomizedDelaySec = "10s";
       };
     };
+
+    server.dashboard.infraChecks = [
+      {
+        key = "system-vpn";
+        label = "System-VPN";
+        type = "iface";
+        iface = cfg.interfaceName;
+        order = 40;
+      }
+    ];
+
+    server.checks.system-vpn = mkIf cfg.cli.enable {
+      enable = true;
+      order = 10;
+      label = "system-vpn check";
+      command = ["system-vpn" "check"];
+      needsRoot = true;
+      requireRoot = true;
+    };
   };
 }

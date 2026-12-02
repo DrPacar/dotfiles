@@ -203,5 +203,37 @@ in {
         RandomizedDelaySec = "10s";
       };
     };
+
+    server.services.qbittorrent = {
+      name = "qBittorrent";
+      port = cfg.qbittorrent.webuiPort;
+      subdomain = cfg.qbittorrent.subdomain;
+      aliases = ["qbittorrent"];
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 130;
+        category = "Download-Client";
+        desc = "Durch WireGuard-Killswitch isolierter Download-Client mit automatischer Port-Weiterleitung.";
+        color = "#89dceb";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "qBittorrent";
+          type = "http";
+          path = "/";
+          group = "Medien & Streaming";
+          order = 70;
+        }
+      ];
+      check = {
+        enable = true;
+        order = 30;
+        label = "arr qbit check";
+        command = ["arr" "qbit" "check"];
+      };
+    };
   };
 }

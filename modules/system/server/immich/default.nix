@@ -249,5 +249,38 @@ in {
     ];
 
     systemd.timers.immich-watchdog = mkIf iCfg.watchdog.enable watchdogUnit.timer;
+
+    server.dashboard.storagePaths = [(toString iCfg.mediaLocation)];
+
+    server.services.immich = {
+      name = "Immich";
+      port = iCfg.port;
+      subdomain = iCfg.subdomain;
+      aliases = iCfg.aliases or ["photos"];
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 60;
+        category = "Fotos & Medien";
+        desc = "KI-gestützte Foto- & Videomediathek mit Hardware-Transcoding, Gesichtserkennung und mobilem Auto-Backup.";
+        color = "#4285F4";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Immich";
+          type = "http";
+          path = "/api/server/ping";
+          group = "Server & Cloud";
+          order = 100;
+        }
+      ];
+      check = {
+        enable = iCfg.cli.enable;
+        order = 100;
+        label = "immich check";
+        command = ["immich-ctl" "check"];
+      };
+    };
   };
 }

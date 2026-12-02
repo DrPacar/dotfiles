@@ -78,5 +78,27 @@ in {
     ];
 
     systemd.timers.uptime-kuma-watchdog = mkIf uCfg.watchdog.enable watchdogUnit.timer;
+
+    server.services.uptime-kuma = {
+      name = "Uptime Kuma";
+      port = uCfg.port;
+      subdomain = uCfg.subdomain;
+      aliases = ["status"];
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 10;
+        category = "Monitoring & Status";
+        desc = "Echtzeit-Verfügbarkeitsmonitoring mit automatischen Ntfy-Alarmen und zentraler Status-Seite.";
+        color = "#5cdb95";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>'';
+      };
+      check = {
+        enable = uCfg.cli.enable;
+        order = 130;
+        label = "uptime-kuma check";
+        command = ["uptime-kuma-ctl" "check"];
+      };
+    };
   };
 }

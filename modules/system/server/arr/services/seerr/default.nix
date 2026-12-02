@@ -146,5 +146,31 @@ in {
         fi
       '';
     };
+
+    server.services.seerr = {
+      name = "Seerr";
+      port = cfg.seerr.port;
+      subdomain = cfg.seerr.subdomain;
+      aliases = ["jellyseerr"];
+      domain = cfg.domain;
+      proxy.enable = true;
+      dashboard = {
+        enable = true;
+        order = 80;
+        category = "Entdecken & Anfragen";
+        desc = "Zentrales Medien-Portal für Wunschlisten, Serien- & Filmanfragen und automatische Übernahme.";
+        color = "#cba6f7";
+        icon = ''<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.82 2H4.18C2.97 2 2 2.97 2 4.18v15.64C2 21.03 2.97 22 4.18 22h15.64c1.21 0 2.18-.97 2.18-2.18V4.18C22 2.97 21.03 2 19.82 2zM7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></svg>'';
+      };
+      monitors = [
+        {
+          name = "Jellyseerr";
+          type = "http";
+          path = "/api/v1/status";
+          group = "Medien & Streaming";
+          order = 20;
+        }
+      ];
+    };
   };
 }

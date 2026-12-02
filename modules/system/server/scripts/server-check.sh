@@ -6,33 +6,15 @@ set -euo pipefail
 # =============================================================================
 #
 # Purpose:
-#   Executes all enabled infrastructure self-tests in sequence (system-vpn,
-#   arr vpn, arr qbit, adguard), verifies zero failed systemd units, checks
-#   root/media storage headroom, and prints a concise traffic-light summary.
+#   Verifies zero failed systemd units, checks root/storage headroom, and
+#   executes all declaratively registered subsystem health checks from
+#   SERVER_CHECKS_FILE in sequence.
 #
 # Execution Context:
 #   Run manually or right after `nh os switch`: `server-check [--brief]`
 # =============================================================================
 
-: "${HAS_SYSTEM_VPN:=0}"
-: "${HAS_ARR_VPN:=0}"
-: "${HAS_ARR_QBIT:=0}"
-: "${HAS_ADGUARD:=0}"
-HAS_ARR_SERVICES="${HAS_ARR_SERVICES:-0}"
-HAS_PAPERLESS="${HAS_PAPERLESS:-0}"
-HAS_IMMICH="${HAS_IMMICH:-0}"
-HAS_VAULTWARDEN="${HAS_VAULTWARDEN:-0}"
-HAS_NOTIFY="${HAS_NOTIFY:-0}"
-HAS_BESZEL="${HAS_BESZEL:-0}"
-HAS_POSTGRES="${HAS_POSTGRES:-0}"
-HAS_SAMBA="${HAS_SAMBA:-0}"
-HAS_UPTIME_KUMA="${HAS_UPTIME_KUMA:-0}"
-HAS_CADDY="${HAS_CADDY:-0}"
-HAS_DASHBOARD="${HAS_DASHBOARD:-0}"
-HAS_SMARTD="${HAS_SMARTD:-0}"
-HAS_BACKUP="${HAS_BACKUP:-0}"
-DASHBOARD_API_PORT="${DASHBOARD_API_PORT:-9095}"
-HAS_SHARES="${HAS_SHARES:-0}"
+: "${SERVER_CHECKS_FILE:=}"
 CHECK_STORAGE_PATHS="${CHECK_STORAGE_PATHS:-/}"
 
 export PATH="${PATH:+$PATH:}/run/current-system/sw/bin"
@@ -47,26 +29,8 @@ for arg in "$@"; do
 		cat <<'EOF'
 Usage: server-check [--brief]
 
-Runs all enabled server health checks in sequence:
-  - systemd failed units check
-  - storage headroom check
-  - system-vpn check (if enabled)
-  - arr vpn check    (if enabled)
-  - arr qbit check   (if enabled)
-  - adguard check      (if enabled)
-  - vaultwarden check  (if enabled)
-  - notify check       (if enabled)
-  - beszel check       (if enabled)
-  - paperless check    (if enabled)
-  - immich check       (if enabled)
-  - postgres check     (if enabled)
-  - samba check        (if enabled)
-  - uptime-kuma check  (if enabled)
-  - caddy check        (if enabled)
-  - dashboard check    (if enabled)
-  - smartd check       (if enabled)
-  - backup check       (if enabled)
-  - shares check       (if enabled)
+Runs systemd failed-units, storage headroom, and all registered server
+subsystem health checks in sequence.
 
 Options:
   -b, --brief   Hide individual sub-test output; show pass/fail summary only
@@ -148,6 +112,26 @@ run_suite() {
 	fi
 }
 
+# Invoked by generated lines inside SERVER_CHECKS_FILE
+# shellcheck disable=SC2329
+run_registered_check() {
+	local label="$1"
+	local needs_root="$2"
+	local require_root="$3"
+	shift 3
+
+	if [ "$require_root" -eq 1 ] && [ "$EUID" -ne 0 ] && [ -z "$SUDO" ]; then
+		record_result "$label" "SKIP" "requires root/sudo"
+		return
+	fi
+
+	if [ "$needs_root" -eq 1 ] && [ "$EUID" -ne 0 ] && [ -n "$SUDO" ]; then
+		run_suite "$label" "$SUDO" "$@"
+	else
+		run_suite "$label" "$@"
+	fi
+}
+
 echo -e "${BOLD}${CYAN}=== Server Stack Verification ($(hostname)) ===${RESET}"
 
 # 1. Systemd Failed Units
@@ -183,98 +167,10 @@ else
 	record_result "storage headroom" "FAIL" "${STORAGE_NOTES[*]}"
 fi
 
-# 3. Subsystem Self-Tests
-if [ "$HAS_SYSTEM_VPN" = "1" ]; then
-	if [ "$EUID" -eq 0 ] || [ -n "$SUDO" ]; then
-		run_suite "system-vpn check" $SUDO system-vpn check
-	else
-		record_result "system-vpn check" "SKIP" "requires root/sudo"
-	fi
-fi
-
-if [ "$HAS_ARR_VPN" = "1" ]; then
-	run_suite "arr vpn check" arr vpn check
-fi
-
-if [ "$HAS_ARR_QBIT" = "1" ]; then
-	run_suite "arr qbit check" arr qbit check
-fi
-
-if [ "$HAS_ARR_SERVICES" = "1" ]; then
-	run_suite "arr services" arr check --services
-fi
-
-if [ "$HAS_ADGUARD" = "1" ]; then
-	run_suite "adguard check" adguard check
-fi
-
-if [ "$HAS_VAULTWARDEN" = "1" ]; then
-	if [ "$EUID" -eq 0 ] || [ -n "$SUDO" ]; then
-		run_suite "vaultwarden check" $SUDO vaultwarden-ctl check
-	else
-		run_suite "vaultwarden check" vaultwarden-ctl check
-	fi
-fi
-
-if [ "$HAS_NOTIFY" = "1" ]; then
-	run_suite "notify check" ntfy-ctl check
-fi
-
-if [ "$HAS_BESZEL" = "1" ]; then
-	if [ "$EUID" -eq 0 ] || [ -n "$SUDO" ]; then
-		run_suite "beszel check" $SUDO beszel-ctl check
-	else
-		run_suite "beszel check" beszel-ctl check
-	fi
-fi
-
-if [ "$HAS_PAPERLESS" = "1" ]; then
-	run_suite "paperless check" paperless-ctl check
-fi
-
-if [ "$HAS_IMMICH" = "1" ]; then
-	run_suite "immich check" immich-ctl check
-fi
-
-if [ "$HAS_POSTGRES" = "1" ]; then
-	run_suite "postgres check" postgres-ctl check
-fi
-
-if [ "$HAS_SAMBA" = "1" ]; then
-	run_suite "samba check" samba-ctl check
-fi
-
-if [ "$HAS_UPTIME_KUMA" = "1" ]; then
-	run_suite "uptime-kuma check" uptime-kuma-ctl check
-fi
-
-if [ "$HAS_CADDY" = "1" ]; then
-	run_suite "caddy check" caddy-ctl check
-fi
-
-if [ "$HAS_DASHBOARD" = "1" ]; then
-	# Invoked dynamically by run_suite
-	# shellcheck disable=SC2329
-	check_dashboard() {
-		systemctl is-active --quiet server-dashboard-api.service || return 1
-		local body
-		body=$(curl -fsS -m 5 "http://127.0.0.1:${DASHBOARD_API_PORT}/api/stats" || true)
-		printf '%s' "$body" | grep -q '"system"' || return 1
-		echo "[PASS] Dashboard telemetry API healthy (port ${DASHBOARD_API_PORT})"
-	}
-	run_suite "dashboard check" check_dashboard
-fi
-
-if [ "$HAS_SMARTD" = "1" ]; then
-	run_suite "smartd check" smartd-ctl check
-fi
-
-if [ "$HAS_BACKUP" = "1" ]; then
-	run_suite "backup check" backup health
-fi
-
-if [ "$HAS_SHARES" = "1" ]; then
-	run_suite "shares check" shares check
+# 3. Registered Subsystem Self-Tests
+if [ -n "$SERVER_CHECKS_FILE" ] && [ -r "$SERVER_CHECKS_FILE" ]; then
+	# shellcheck disable=SC1090
+	source "$SERVER_CHECKS_FILE"
 fi
 
 echo -e "\n${BOLD}${CYAN}=== Summary ===${RESET}"

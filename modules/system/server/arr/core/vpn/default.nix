@@ -183,5 +183,22 @@ in {
         then cfg.vpn.wgConfFile
         else "/dev/null";
     };
+
+    server.dashboard.infraChecks = [
+      {
+        key = "arr-vpn";
+        label = "ProtonVPN (Arr)";
+        type = "iface";
+        iface = "${cfg.vpn.namespace}-br";
+        order = 50;
+      }
+    ];
+
+    server.checks.arr-vpn = mkIf cfg.vpn.enable {
+      enable = true;
+      order = 20;
+      label = "arr vpn check";
+      command = ["arr" "vpn" "check"];
+    };
   };
 }
