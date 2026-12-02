@@ -1,4 +1,6 @@
-{...}: {
+{osConfig, ...}: let
+  hasBattery = osConfig.device.hasBattery or false;
+in {
   programs.noctalia = {
     enable = true;
 
@@ -38,23 +40,42 @@
 
       idle = {
         pre_action_fade_seconds = 5.0;
-        behavior = {
-          lock = {
-            timeout = 600;
-            action = "lock";
-            enabled = true;
+        behavior =
+          if hasBattery
+          then {
+            lock = {
+              timeout = 600;
+              action = "lock";
+              enabled = true;
+            };
+            screen-off = {
+              timeout = 660;
+              action = "screen_off";
+              enabled = true;
+            };
+            suspend = {
+              timeout = 1800;
+              action = "suspend";
+              enabled = true;
+            };
+          }
+          else {
+            screen-off = {
+              timeout = 300;
+              action = "screen_off";
+              enabled = true;
+            };
+            lock = {
+              timeout = 1800;
+              action = "lock";
+              enabled = true;
+            };
+            suspend = {
+              timeout = 3600;
+              action = "suspend";
+              enabled = true;
+            };
           };
-          screen-off = {
-            timeout = 660;
-            action = "screen_off";
-            enabled = true;
-          };
-          suspend = {
-            timeout = 1800;
-            action = "suspend";
-            enabled = true;
-          };
-        };
       };
 
       location = {

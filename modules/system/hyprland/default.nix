@@ -66,6 +66,12 @@ in {
       default = [];
       description = "Declarative Hyprland workspace-to-monitor bindings for this host.";
     };
+
+    drmDevices = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      description = "Ordered DRM device paths passed via AQ_DRM_DEVICES (empty leaves automatic detection).";
+    };
   };
 
   config = {
