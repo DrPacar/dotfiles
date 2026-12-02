@@ -7,7 +7,6 @@ set -euo pipefail
 : "${BESZEL_DB_PATH:=/var/lib/private/beszel-hub/data.db}"
 : "${BESZEL_AGENT_ENABLED:=1}"
 : "${BESZEL_AGENT_PORT:=45876}"
-: "${BESZEL_HOST_NAME:=haven}"
 
 cmd="${1:-help}"
 if [ "$#" -gt 0 ]; then

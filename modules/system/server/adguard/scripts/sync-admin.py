@@ -131,7 +131,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Sync AdGuard Home admin user from SOPS secret.")
     parser.add_argument("--config", type=Path, default=Path("/var/lib/AdGuardHome/AdGuardHome.yaml"), help="Path to AdGuardHome.yaml")
     parser.add_argument("--secret", type=Path, required=True, help="Path to secret file containing plaintext password")
-    parser.add_argument("--username", default="luka", help="Admin username")
+    parser.add_argument("--username", required=True, help="Admin username")
     args = parser.parse_args()
     return sync_admin(args.config, args.secret, args.username)
 

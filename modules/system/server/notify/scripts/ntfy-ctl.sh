@@ -8,7 +8,7 @@ set -euo pipefail
 : "${NTFY_ALERT_TOPIC:=alerts}"
 : "${NTFY_CACHE_DURATION:=72h}"
 : "${NTFY_TOKEN_FILE:=}"
-: "${NTFY_ADMIN_USER:=luka}"
+: "${NTFY_ADMIN_USER:=admin}"
 : "${NTFY_ADMIN_PASSWORD_FILE:=}"
 
 cmd="${1:-help}"

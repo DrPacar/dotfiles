@@ -34,13 +34,7 @@
   );
 in {
   config = mkIf (cfg.enable && dCfg.enable) {
-    # Open dashboard HTTP and HTTPS ports in firewall
-    networking.firewall.allowedTCPPorts = [
-      dCfg.port
-      443
-    ];
-
-    # Map all subdomains to localhost in /etc/hosts for instant local resolution
+    # Map all local subdomains to localhost in /etc/hosts for instant local resolution
     networking.hosts."127.0.0.1" = mkIf dCfg.addHostsEntries allSubdomainNames;
   };
 }

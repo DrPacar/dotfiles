@@ -30,7 +30,6 @@ in {
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        Slice = "arr.slice";
       };
 
       script = let

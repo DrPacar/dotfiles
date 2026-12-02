@@ -4,7 +4,7 @@
   config,
   lib,
 }: let
-  inherit (lib) attrNames elem filterAttrs head hasPrefix listToAttrs mapAttrs mapAttrsToList;
+  inherit (lib) filterAttrs mapAttrsToList;
   cfg = config.networking.shares;
 
   enabledEntries = filterAttrs (_: entry: entry.enable) cfg.entries;
@@ -19,7 +19,6 @@
     );
 
   remoteEntries = filterAttrs (_: entry: !(isLocalEntry entry)) enabledEntries;
-  localEntries = filterAttrs (_: entry: isLocalEntry entry) enabledEntries;
 
   resolveUserAttr = entry: config.users.users.${entry.user} or {};
 
@@ -90,7 +89,6 @@ in {
   inherit
     enabledEntries
     remoteEntries
-    localEntries
     isLocalEntry
     resolveUid
     resolveGid

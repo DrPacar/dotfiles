@@ -110,7 +110,6 @@ in {
         wantedBy = ["bazarr.service"];
         serviceConfig = {
           Type = "oneshot";
-          Slice = lib.mkIf cfg.resources.enable "arr.slice";
           ExecStart = resolveJellyfinLibs;
         };
       };
@@ -120,7 +119,6 @@ in {
         wants = lib.optional cfg.jellyfin.enable "bazarr-jellyfin-sync.service";
         serviceConfig = {
           UMask = "0002"; # rw-rw-r-- (group-writable for media group)
-          Slice = "arr.slice";
           MemoryHigh = "1G";
           MemoryMax = "1.5G";
           Restart = "on-failure";

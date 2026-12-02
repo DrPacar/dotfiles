@@ -58,7 +58,6 @@ in {
         ++ ["qbittorrent.service"];
       serviceConfig = {
         Type = "oneshot";
-        Slice = lib.mkIf cfg.resources.enable "arr.slice";
         StateDirectory = "arr-stalled-cleaner";
         ExecStart = "${stalledCleanerScript}/bin/arr-stalled-cleaner";
         User = cfg.mediaUser;

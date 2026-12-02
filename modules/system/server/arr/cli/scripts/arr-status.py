@@ -324,7 +324,7 @@ def build_status_dict(config):
         "telemetry": vpn_telemetry,
     }
 
-    disk_info = get_disk_info(config.get("dataDir", "/arr_data"))
+    disk_info = get_disk_info(config.get("dataDir", "/data"))
     backup_cfg = config.get("backup", {})
     latest_backup = get_latest_backup(backup_cfg.get("destDir", "")) if backup_cfg.get("enable", False) else None
 
@@ -352,7 +352,7 @@ def render_rich_ui(console, data):
     # 1. Header Banner
     host = data["host"]
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    data_dir = data["config"].get("dataDir", "/arr_data")
+    data_dir = data["config"].get("dataDir", "/data")
     domain = data["config"].get("domain")
 
     header_text = Text()
@@ -430,9 +430,6 @@ def render_rich_ui(console, data):
     console.print(table)
 
     # 3. Middle Grid: VPN & Resources
-    col1 = Table.grid(expand=True)
-    col1.add_column()
-
     # VPN Box
     vpn = data["vpn"]
     vpn_text = Text()

@@ -8,6 +8,7 @@
   cfg = config.server;
   vwCfg = cfg.vaultwarden;
   vw = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   watchdogScript = pkgs.writeShellApplication {
     name = "vaultwarden-watchdog";
@@ -22,6 +23,15 @@
         FAILURE_THRESHOLD = toString vwCfg.watchdog.failureThreshold;
       };
     text = builtins.readFile ./scripts/watchdog.sh;
+  };
+
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "vaultwarden-watchdog";
+    description = "Health check and auto-recovery for Vaultwarden";
+    timerDescription = "Timer for Vaultwarden /alive health check";
+    script = watchdogScript;
+    interval = vwCfg.watchdog.interval;
   };
 in {
   config = mkIf (cfg.enable && vwCfg.enable) {
@@ -70,15 +80,7 @@ in {
         };
       };
 
-      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable {
-        description = "Health check and auto-recovery for Vaultwarden";
-        serviceConfig = {
-          Type = "oneshot";
-          RuntimeDirectory = "vaultwarden-watchdog";
-          RuntimeDirectoryPreserve = "yes";
-          ExecStart = "${watchdogScript}/bin/vaultwarden-watchdog";
-        };
-      };
+      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable watchdogUnit.service;
     };
 
     systemd.timers = {
@@ -86,15 +88,7 @@ in {
         timerConfig.OnCalendar = vwCfg.backup.calendar;
       };
 
-      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable {
-        description = "Timer for Vaultwarden /alive health check";
-        wantedBy = ["timers.target"];
-        timerConfig = {
-          OnBootSec = "2m";
-          OnUnitActiveSec = vwCfg.watchdog.interval;
-          RandomizedDelaySec = "10s";
-        };
-      };
+      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable watchdogUnit.timer;
     };
   };
 }

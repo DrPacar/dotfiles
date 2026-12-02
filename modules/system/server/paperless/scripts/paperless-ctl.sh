@@ -12,7 +12,7 @@ set -euo pipefail
 : "${PAPERLESS_USE_POSTGRES:=0}"
 : "${PAPERLESS_OFFICE_ENABLED:=1}"
 : "${PAPERLESS_TIKA_URL:=http://127.0.0.1:9998}"
-: "${PAPERLESS_GOTENBERG_URL:=http://127.0.0.1:3000}"
+: "${PAPERLESS_GOTENBERG_URL:=http://127.0.0.1:28982}"
 
 cmd="${1:-help}"
 if [ "$#" -gt 0 ]; then

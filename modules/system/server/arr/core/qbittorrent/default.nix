@@ -164,7 +164,6 @@ in {
     systemd.services = {
       qbittorrent = {
         serviceConfig = {
-          Slice = "arr.slice";
           Restart = "on-failure";
           RestartSec = "5s";
           RestartSteps = 5;

@@ -4,6 +4,7 @@
   ...
 }: let
   inherit (lib) boolToString mkIf mkOption types;
+  inherit (import ./_lib.nix) mkResourceOptions mkResourceServiceConfig;
   cfg = config.server;
   tsCfg = cfg.tailscale;
 in {
@@ -50,36 +51,13 @@ in {
       description = "Additional flags passed to 'tailscale set'.";
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on tailscaled.service.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 80;
-        description = "Systemd CPUWeight for tailscaled.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 80;
-        description = "Systemd IOWeight for tailscaled.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "128M";
-        description = "Systemd MemoryHigh throttle threshold for tailscaled.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "256M";
-        description = "Systemd MemoryMax hard ceiling for tailscaled.service.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "tailscaled.service";
+      cpuWeight = 80;
+      ioWeight = 80;
+      memoryHigh = "128M";
+      memoryMax = "256M";
     };
   };
 
@@ -104,12 +82,7 @@ in {
         ++ tsCfg.extraSetFlags;
     };
 
-    systemd.services.tailscaled.serviceConfig = mkIf tsCfg.resources.enable {
-      CPUWeight = tsCfg.resources.cpuWeight;
-      IOWeight = tsCfg.resources.ioWeight;
-      MemoryHigh = tsCfg.resources.memoryHigh;
-      MemoryMax = tsCfg.resources.memoryMax;
-    };
+    systemd.services.tailscaled.serviceConfig = mkResourceServiceConfig lib tsCfg.resources;
 
     networking.firewall.trustedInterfaces = mkIf tsCfg.trustedInterface [
       config.services.tailscale.interfaceName

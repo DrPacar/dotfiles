@@ -4,6 +4,11 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkWatchdogOptions
+    ;
 in {
   options.server.vaultwarden = {
     enable = mkOption {
@@ -21,7 +26,7 @@ in {
     subdomain = mkOption {
       type = types.str;
       default = "vault";
-      description = "Primary subdomain for Vaultwarden (e.g. vault.lukpac.dev).";
+      description = "Primary subdomain for Vaultwarden.";
     };
 
     signupsAllowed = mkOption {
@@ -81,44 +86,15 @@ in {
       enable = mkEnableOption "the 'vaultwarden' status, health check, and backup CLI" // {default = true;};
     };
 
-    watchdog = {
-      enable = mkEnableOption "automated watchdog monitoring Vaultwarden /alive endpoint" // {default = true;};
-
-      interval = mkOption {
-        type = types.str;
-        default = "2m";
-        description = "Interval between watchdog checks (systemd timer syntax).";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive failed /alive probes before restarting vaultwarden.service.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Vaultwarden /alive endpoint";
+      interval = "2m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = config.server.notify.enable or false;
-        description = "Enable alerts when Vaultwarden fails, recovers, or restarts.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        example = lib.literalExpression ''
-          '''
-            # $1 contains the alert message string, $2 an optional tag
-            ntfy-send media "$1" "Vaultwarden Alert" "$2"
-          '''
-        '';
-        description = ''
-          Custom notification handler invoked on Vaultwarden watchdog events.
-          Receives the alert message string as $1 and an optional severity/ntfy tag as $2.
-          Defaults to server.notify (ntfy) when null and server.notify.enable is true.
-        '';
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "Vaultwarden";
     };
   };
 }

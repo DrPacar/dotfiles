@@ -4,7 +4,7 @@
   ...
 }: let
   inherit (lib) mkOption types;
-  cfg = config.server.notify;
+  inherit (import ../_lib.nix) mkResourceOptions;
 in {
   options.server.notify = {
     enable = mkOption {
@@ -22,7 +22,7 @@ in {
     subdomain = mkOption {
       type = types.str;
       default = "notify";
-      description = "Subdomain for ntfy web app and API (e.g. notify.lukpac.dev).";
+      description = "Subdomain for ntfy web app and API.";
     };
 
     topic = mkOption {
@@ -60,10 +60,8 @@ in {
       default = [
         "127.0.0.1"
         "::1"
-        "192.168.0.0/24"
-        "100.64.0.0/10"
       ];
-      description = "IPs or CIDRs exempt from ntfy visitor request rate-limiting so burst local/Tailnet alerts are never throttled.";
+      description = "IPs or CIDRs exempt from ntfy visitor request rate-limiting.";
     };
 
     cli.enable = mkOption {
@@ -81,7 +79,7 @@ in {
 
       adminUser = mkOption {
         type = types.str;
-        default = config.server.adminUser or "luka";
+        default = config.server.adminUser;
         description = "Username for the declarative ntfy admin account with read/write access across all topics.";
       };
 
@@ -96,38 +94,27 @@ in {
         default = config.sops.secrets.ntfy_publish_token.path or null;
         description = "Path to the file containing the write-only Bearer token used by local services and watchdogs.";
       };
-    };
 
-    resources = {
-      enable = mkOption {
+      tokenGroup = mkOption {
+        type = types.str;
+        default = "wheel";
+        description = "Unix group granted read access to sops.secrets.ntfy_publish_token when manageSecret is true (defaults to wheel; arr.notifications overrides to mediaGroup).";
+      };
+
+      manageSecret = mkOption {
         type = types.bool;
         default = true;
-        description = "Enforce systemd cgroup CPU, I/O, and memory guardrails on ntfy-sh.service.";
+        description = "Configure group/mode/restart triggers on sops.secrets.ntfy_publish_token.";
       };
+    };
 
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Systemd CPUWeight for ntfy-sh.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 50;
-        description = "Systemd IOWeight for ntfy-sh.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "192M";
-        description = "Systemd MemoryHigh throttle threshold for ntfy-sh.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "256M";
-        description = "Systemd MemoryMax hard ceiling for ntfy-sh.service.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "ntfy-sh.service";
+      cpuWeight = 50;
+      ioWeight = 50;
+      memoryHigh = "192M";
+      memoryMax = "256M";
     };
   };
 }

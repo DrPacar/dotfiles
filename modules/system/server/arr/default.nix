@@ -9,7 +9,6 @@
 in {
   imports = [
     inputs.nixflix.nixosModules.default
-    (lib.mkAliasOptionModule ["arr"] ["server" "arr"])
   ];
 
   config = mkMerge [

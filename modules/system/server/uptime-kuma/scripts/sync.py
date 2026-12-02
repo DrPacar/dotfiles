@@ -149,7 +149,7 @@ def sync_kuma(db_path: str, config_path: str, restart_service: str = None) -> in
     notif_cfg = cfg.get("notification")
     notif_id = None
     if notif_cfg and notif_cfg.get("enable", False):
-        notif_name = notif_cfg.get("name", "Haven Alerts")
+        notif_name = notif_cfg.get("name", "Server Alerts")
         inner_config = dict(notif_cfg.get("config", {}))
         ntfy_token_file = notif_cfg.get("ntfyTokenFile")
         if ntfy_token_file and os.path.isfile(ntfy_token_file):
@@ -203,7 +203,7 @@ def sync_kuma(db_path: str, config_path: str, restart_service: str = None) -> in
     sp_cfg = cfg.get("statusPage")
     if sp_cfg and sp_cfg.get("enable", False):
         slug = sp_cfg.get("slug", "default")
-        title = sp_cfg.get("title", "Haven Status")
+        title = sp_cfg.get("title", "Server Status")
         desc = sp_cfg.get("description", "")
         groups_list = sp_cfg.get("groups", [])
 

@@ -1,5 +1,15 @@
-{lib, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    mkWatchdogOptions
+    ;
 in {
   options.server.caddy = {
     enable = mkOption {
@@ -8,10 +18,48 @@ in {
       description = "Enable Caddy reverse proxy, automated ACME wildcard/Tailscale TLS, security headers, and compression.";
     };
 
+    httpPort = mkOption {
+      type = types.port;
+      default = 80;
+      description = "Public HTTP port on which Caddy listens for local aliases and HTTPS redirects.";
+    };
+
+    openFirewall = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Open HTTP (httpPort) and HTTPS (443) ports in the host firewall.";
+    };
+
     acmeEmail = mkOption {
       type = types.nullOr types.str;
       default = null;
       description = "Contact email address used for ACME / Let's Encrypt certificate registration when server.domain is configured.";
+    };
+
+    acme = {
+      dnsProvider = mkOption {
+        type = types.str;
+        default = "namedotcom";
+        description = "Lego DNS-01 provider name used for automated wildcard ACME certificates.";
+      };
+
+      dnsResolver = mkOption {
+        type = types.str;
+        default = "1.1.1.1:53";
+        description = "Recursive DNS resolver queried by ACME to verify DNS-01 TXT propagation.";
+      };
+
+      environmentFile = mkOption {
+        type = types.nullOr types.path;
+        default = config.sops.secrets.namecom_env.path or null;
+        description = "Environment file containing DNS provider API credentials for ACME DNS-01.";
+      };
+
+      manageSecret = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Configure ownership/permissions on sops.secrets.namecom_env for the ACME user.";
+      };
     };
 
     extraLocalHosts = mkOption {
@@ -78,78 +126,33 @@ in {
       };
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, memory, and file-descriptor limits on caddy.service.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 100;
-        description = "Systemd CPUWeight for caddy.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 90;
-        description = "Systemd IOWeight for caddy.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "384M";
-        description = "Systemd MemoryHigh throttle threshold for caddy.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "768M";
-        description = "Systemd MemoryMax hard ceiling for caddy.service.";
-      };
-
-      limitNoFile = mkOption {
-        type = types.ints.positive;
-        default = 65536;
-        description = "Maximum open file descriptors (LimitNOFILE) for caddy.service.";
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "caddy.service";
+      cpuWeight = 100;
+      ioWeight = 90;
+      memoryHigh = "384M";
+      memoryMax = "768M";
+      extraOptions = {
+        limitNoFile = mkOption {
+          type = types.ints.positive;
+          default = 65536;
+          description = "Maximum open file descriptors (LimitNOFILE) for caddy.service.";
+        };
       };
     };
 
     cli.enable = mkEnableOption "caddy-ctl CLI helper for status, health checks, vhosts, certs, and logs" // {default = true;};
 
-    watchdog = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable periodic Caddy Admin API and dashboard HTTP probes with automatic recovery and alerts.";
-      };
-
-      interval = mkOption {
-        type = types.str;
-        default = "3m";
-        description = "Interval between Caddy watchdog checks.";
-      };
-
-      failureThreshold = mkOption {
-        type = types.ints.positive;
-        default = 3;
-        description = "Consecutive failed probes before caddy.service is restarted.";
-      };
+    watchdog = mkWatchdogOptions {
+      inherit lib;
+      serviceName = "Caddy reverse proxy and Admin API";
+      interval = "3m";
     };
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Send failure and recovery notifications via server.notify when enabled.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Optional custom notification command accepting '<message>' '<tag>'.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "Caddy";
     };
   };
 }

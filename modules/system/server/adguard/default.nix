@@ -7,6 +7,7 @@
   inherit (lib) mkDefault mkIf optional optionals;
   cfg = config.server;
   adg = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   mkRulePrefix = includeSubdomains: domain:
     if includeSubdomains
@@ -167,8 +168,8 @@ in {
     assertions =
       [
         {
-          assertion = config.sops.secrets ? services_password;
-          message = "server.adguard: config.sops.secrets.services_password must be defined in your secrets file.";
+          assertion = cfg.adguard.passwordSecret != null;
+          message = "server.adguard: 'passwordSecret' (or sops.secrets.services_password) must be configured.";
         }
         {
           assertion = !cfg.adguard.bypassSystemVpn || !adg.systemVpnEnabled || adg.systemVpnBypassActive;
@@ -177,7 +178,7 @@ in {
       ]
       ++ rewriteAssertions;
 
-    sops.secrets.services_password = {
+    sops.secrets.services_password = mkIf cfg.adguard.manageSecret {
       restartUnits = ["adguardhome-admin-sync.service" "adguardhome.service"];
     };
 
@@ -236,26 +237,30 @@ in {
         };
       };
 
-      adguardhome-watchdog = mkIf cfg.adguard.watchdog.enable {
-        description = "Health check and auto-recovery for AdGuard Home";
-        serviceConfig = {
-          Type = "oneshot";
-          RuntimeDirectory = "adguard-watchdog";
-          RuntimeDirectoryPreserve = "yes";
-          ExecStart = "${watchdogScript}/bin/adguardhome-watchdog";
-        };
-      };
+      adguardhome-watchdog =
+        mkIf cfg.adguard.watchdog.enable
+        (mkWatchdogUnit {
+          inherit lib;
+          name = "adguardhome-watchdog";
+          runtimeDirectory = "adguard-watchdog";
+          description = "Health check and auto-recovery for AdGuard Home";
+          timerDescription = "Timer for AdGuard Home WebUI & DNS health check";
+          script = watchdogScript;
+          interval = cfg.adguard.watchdog.interval;
+        }).service;
     };
 
-    systemd.timers.adguardhome-watchdog = mkIf cfg.adguard.watchdog.enable {
-      description = "Timer for AdGuard Home WebUI & DNS health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = cfg.adguard.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.adguardhome-watchdog =
+      mkIf cfg.adguard.watchdog.enable
+      (mkWatchdogUnit {
+        inherit lib;
+        name = "adguardhome-watchdog";
+        runtimeDirectory = "adguard-watchdog";
+        description = "Health check and auto-recovery for AdGuard Home";
+        timerDescription = "Timer for AdGuard Home WebUI & DNS health check";
+        script = watchdogScript;
+        interval = cfg.adguard.watchdog.interval;
+      }).timer;
 
     # -------------------------------------------------------------------------
     # AdGuard Home Native NixOS Service Configuration
@@ -292,8 +297,8 @@ in {
             "127.0.0.1"
             "::1"
           ];
-          use_private_ptr_resolvers = true;
-          local_ptr_upstreams = [cfg.adguard.routerIp];
+          use_private_ptr_resolvers = cfg.adguard.routerIp != null;
+          local_ptr_upstreams = optionals (cfg.adguard.routerIp != null) [cfg.adguard.routerIp];
           # Prevent NixOS-generated /etc/hosts loopback entries (e.g. Caddy vhosts) from leaking 127.0.0.x to LAN/Tailscale clients
           hostsfile_enabled = false;
           trusted_proxies = [

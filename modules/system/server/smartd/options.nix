@@ -1,5 +1,14 @@
-{lib, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   inherit (lib) mkEnableOption mkOption types;
+  inherit
+    (import ../_lib.nix)
+    mkNotificationOptions
+    mkResourceOptions
+    ;
 in {
   options.server.smartd = {
     enable = mkOption {
@@ -38,52 +47,20 @@ in {
       description = "Critical drive temperature alert threshold in Celsius.";
     };
 
-    resources = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enforce systemd cgroup CPU, I/O, and memory limits on smartd.service.";
-      };
-
-      cpuWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 30;
-        description = "Systemd CPUWeight for smartd.service.";
-      };
-
-      ioWeight = mkOption {
-        type = types.ints.between 1 10000;
-        default = 30;
-        description = "Systemd IOWeight for smartd.service.";
-      };
-
-      memoryHigh = mkOption {
-        type = types.str;
-        default = "48M";
-        description = "Systemd MemoryHigh threshold for smartd.service.";
-      };
-
-      memoryMax = mkOption {
-        type = types.str;
-        default = "96M";
-        description = "Systemd MemoryMax ceiling for smartd.service.";
-      };
+    resources = mkResourceOptions {
+      inherit lib;
+      serviceName = "smartd.service";
+      cpuWeight = 30;
+      ioWeight = 30;
+      memoryHigh = "48M";
+      memoryMax = "96M";
     };
 
     cli.enable = mkEnableOption "smartd-ctl CLI helper for status, health checks, and NVMe/SMART attributes" // {default = true;};
 
-    notifications = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Send SMART disk and temperature alerts via server.notify when enabled.";
-      };
-
-      handler = mkOption {
-        type = types.nullOr (types.either types.str types.package);
-        default = null;
-        description = "Optional custom notification command accepting '<message>' '<tag>'.";
-      };
+    notifications = mkNotificationOptions {
+      inherit lib config;
+      serviceName = "SMART";
     };
   };
 }

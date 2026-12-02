@@ -8,6 +8,7 @@
   cfg = config.server;
   pCfg = cfg.paperless;
   pl = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   watchdogScript = pkgs.writeShellApplication {
     name = "paperless-watchdog";
@@ -23,6 +24,14 @@
         NOTIFY_BIN = pl.notifyBin;
       };
     text = builtins.readFile ./scripts/watchdog.sh;
+  };
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "paperless-watchdog";
+    description = "Health check and auto-recovery for Paperless-ngx";
+    timerDescription = "Timer for Paperless-ngx health check";
+    script = watchdogScript;
+    interval = pCfg.watchdog.interval;
   };
 in {
   config = mkIf (cfg.enable && pCfg.enable) {
@@ -237,26 +246,10 @@ in {
         };
       })
       (mkIf pCfg.watchdog.enable {
-        paperless-watchdog = {
-          description = "Health check and auto-recovery for Paperless-ngx";
-          serviceConfig = {
-            Type = "oneshot";
-            RuntimeDirectory = "paperless-watchdog";
-            RuntimeDirectoryPreserve = "yes";
-            ExecStart = "${watchdogScript}/bin/paperless-watchdog";
-          };
-        };
+        paperless-watchdog = watchdogUnit.service;
       })
     ];
 
-    systemd.timers.paperless-watchdog = mkIf pCfg.watchdog.enable {
-      description = "Timer for Paperless-ngx health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = pCfg.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.paperless-watchdog = mkIf pCfg.watchdog.enable watchdogUnit.timer;
   };
 }

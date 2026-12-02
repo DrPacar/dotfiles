@@ -20,7 +20,6 @@
   commonEnv = {
     PG_PORT = toString pCfg.port;
     PG_SOCKET_DIR = "/run/postgresql";
-    PG_HOST_NAME = config.networking.hostName;
   };
 in {
   inherit

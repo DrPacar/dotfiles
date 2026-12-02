@@ -26,6 +26,9 @@
   '';
 in {
   config = mkIf (cfg.enable && notifyEnabled) {
+    # Grant media group read access to the shared ntfy publisher token
+    server.notify.auth.tokenGroup = lib.mkDefault cfg.mediaGroup;
+
     # Provide arr-notify executable system-wide
     environment.systemPackages = [
       arrNotifyPkg
@@ -48,7 +51,6 @@ in {
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        Slice = "arr.slice";
         ExecStart = "${pkgs.writeShellScript "sonarr-notify-sync" ''
           exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
             --app sonarr \
@@ -76,7 +78,6 @@ in {
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        Slice = "arr.slice";
         ExecStart = "${pkgs.writeShellScript "radarr-notify-sync" ''
           exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
             --app radarr \

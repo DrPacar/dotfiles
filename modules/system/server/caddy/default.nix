@@ -8,6 +8,7 @@
   cfg = config.server;
   cCfg = cfg.caddy;
   cd = import ./_lib.nix {inherit config lib pkgs;};
+  inherit (import ../_lib.nix) mkResourceServiceConfig mkWatchdogUnit;
 
   plainSubdomainDomains =
     [
@@ -152,6 +153,14 @@
       };
     text = builtins.readFile ./scripts/watchdog.sh;
   };
+  watchdogUnit = mkWatchdogUnit {
+    inherit lib;
+    name = "caddy-watchdog";
+    description = "Health check and auto-recovery for Caddy";
+    timerDescription = "Timer for Caddy health check";
+    script = watchdogScript;
+    interval = cCfg.watchdog.interval;
+  };
 in {
   config = mkIf (cfg.enable && cCfg.enable) {
     assertions = [
@@ -159,24 +168,33 @@ in {
         assertion = cd.customDomain == null || (cCfg.acmeEmail != null && cCfg.acmeEmail != "");
         message = "server.caddy: 'acmeEmail' must be configured when 'server.domain' is set.";
       }
+      {
+        assertion = cd.customDomain == null || cCfg.acme.environmentFile != null;
+        message = "server.caddy: 'acme.environmentFile' (or sops.secrets.namecom_env) must be configured when 'server.domain' is set.";
+      }
     ];
 
-    # ACME automated wildcard certificate generation via Name.com DNS-01 API
+    networking.firewall.allowedTCPPorts = mkIf cCfg.openFirewall [
+      cCfg.httpPort
+      443
+    ];
+
+    # ACME automated wildcard certificate generation via DNS-01 API
     security.acme = mkIf (cd.customDomain != null) {
       acceptTerms = true;
       defaults.email = cCfg.acmeEmail;
       certs = lib.genAttrs cd.acmeDomains (certDomain: {
         domain = certDomain;
         extraDomainNames = ["*.${certDomain}"];
-        dnsProvider = "namedotcom";
-        dnsResolver = "1.1.1.1:53";
-        environmentFile = config.sops.secrets.namecom_env.path;
+        dnsProvider = cCfg.acme.dnsProvider;
+        dnsResolver = cCfg.acme.dnsResolver;
+        environmentFile = cCfg.acme.environmentFile;
         group = "caddy";
         reloadServices = ["caddy.service"];
       });
     };
 
-    sops.secrets.namecom_env = mkIf (cd.customDomain != null) {
+    sops.secrets.namecom_env = mkIf (cd.customDomain != null && cCfg.acme.manageSecret) {
       owner = "acme";
       group = "acme";
       mode = "0400";
@@ -222,36 +240,18 @@ in {
           wants =
             (lib.optional cd.tsEnabled "tailscaled.service")
             ++ map (d: "acme-${d}.service") cd.acmeDomains;
-          serviceConfig = mkIf cCfg.resources.enable {
-            CPUWeight = cCfg.resources.cpuWeight;
-            IOWeight = cCfg.resources.ioWeight;
-            MemoryHigh = cCfg.resources.memoryHigh;
-            MemoryMax = cCfg.resources.memoryMax;
-            LimitNOFILE = cCfg.resources.limitNoFile;
-          };
+          serviceConfig =
+            (mkResourceServiceConfig lib cCfg.resources)
+            // lib.optionalAttrs cCfg.resources.enable {
+              LimitNOFILE = cCfg.resources.limitNoFile;
+            };
         };
       }
       (mkIf cCfg.watchdog.enable {
-        caddy-watchdog = {
-          description = "Health check and auto-recovery for Caddy";
-          serviceConfig = {
-            Type = "oneshot";
-            RuntimeDirectory = "caddy-watchdog";
-            RuntimeDirectoryPreserve = "yes";
-            ExecStart = "${watchdogScript}/bin/caddy-watchdog";
-          };
-        };
+        caddy-watchdog = watchdogUnit.service;
       })
     ];
 
-    systemd.timers.caddy-watchdog = mkIf cCfg.watchdog.enable {
-      description = "Timer for Caddy health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = cCfg.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
-    };
+    systemd.timers.caddy-watchdog = mkIf cCfg.watchdog.enable watchdogUnit.timer;
   };
 }
