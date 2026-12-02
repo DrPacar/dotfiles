@@ -88,7 +88,7 @@ in {
       config.services.tailscale.interfaceName
     ];
 
-    server.dashboard.infraChecks = [
+    server.infraChecks = [
       {
         key = "tailscale";
         label = "Tailscale";

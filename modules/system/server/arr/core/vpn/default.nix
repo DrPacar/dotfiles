@@ -184,7 +184,7 @@ in {
         else "/dev/null";
     };
 
-    server.dashboard.infraChecks = [
+    server.infraChecks = [
       {
         key = "arr-vpn";
         label = "ProtonVPN (Arr)";

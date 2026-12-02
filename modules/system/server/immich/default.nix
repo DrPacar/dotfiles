@@ -250,7 +250,7 @@ in {
 
     systemd.timers.immich-watchdog = mkIf iCfg.watchdog.enable watchdogUnit.timer;
 
-    server.dashboard.storagePaths = [(toString iCfg.mediaLocation)];
+    server.storagePaths = [(toString iCfg.mediaLocation)];
 
     server.services.immich = {
       name = "Immich";

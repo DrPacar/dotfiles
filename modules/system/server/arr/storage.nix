@@ -78,6 +78,6 @@ in {
         };
       };
 
-    server.dashboard.storagePaths = [cfg.dataDir];
+    server.storagePaths = [cfg.dataDir];
   };
 }

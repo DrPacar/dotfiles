@@ -240,6 +240,36 @@ in {
       default = {};
       description = "Registered health-check commands executed sequentially by 'server-check'.";
     };
+
+    infraChecks = mkOption {
+      type = types.listOf (types.submodule {
+        options = {
+          key = mkOption {type = types.str;};
+          label = mkOption {type = types.str;};
+          type = mkOption {type = types.enum ["tcp" "iface"];};
+          port = mkOption {
+            type = types.nullOr types.port;
+            default = null;
+          };
+          iface = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+          };
+          order = mkOption {
+            type = types.int;
+            default = 500;
+          };
+        };
+      });
+      default = [];
+      description = "Registered infrastructure status pills consumed by the server dashboard API.";
+    };
+
+    storagePaths = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      description = "Registered filesystem paths monitored by dashboard storage telemetry and server-check.";
+    };
   };
 
   config = lib.mkIf serverCfg.enable {

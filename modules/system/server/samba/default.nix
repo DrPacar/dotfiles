@@ -223,7 +223,7 @@ in {
 
     systemd.timers.samba-watchdog = mkIf sCfg.watchdog.enable watchdogUnit.timer;
 
-    server.dashboard.infraChecks = [
+    server.infraChecks = [
       {
         key = "samba";
         label = "Samba SMB";

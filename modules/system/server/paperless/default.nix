@@ -130,7 +130,10 @@ in {
             "HTTP_X_FORWARDED_PROTO"
             "https"
           ];
-          PAPERLESS_TIME_ZONE = config.time.timeZone or "Europe/Vienna";
+          PAPERLESS_TIME_ZONE =
+            if (config.time.timeZone or null) != null
+            then config.time.timeZone
+            else "UTC";
           PAPERLESS_DB_READ_CACHE_ENABLED = true;
           PAPERLESS_ENABLE_UPDATE_CHECK = pCfg.enableUpdateCheck;
 
