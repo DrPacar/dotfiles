@@ -29,6 +29,7 @@ in {
           "Full HD (1080p) – Englisch"
           "4K (2160p) – Deutsch"
           "4K (2160p) – Englisch"
+          "4K Remux (2160p) – Englisch"
           "Anime (1080p) – Japanisch (Sub)"
           "Anime (1080p) – Deutsch (Dub)"
           "Anime (1080p) – Englisch (Dub)"
