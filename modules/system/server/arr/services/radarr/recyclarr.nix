@@ -10,8 +10,13 @@
     "Full HD (1080p) – Englisch"
     "4K (2160p) – Englisch"
   ];
-  allProfiles =
+  englishWithRemuxProfiles =
     englishProfiles
+    ++ [
+      "4K Remux (2160p) – Englisch"
+    ];
+  allProfiles =
+    englishWithRemuxProfiles
     ++ [
       "Full HD (1080p) – Deutsch"
       "4K (2160p) – Deutsch"
@@ -30,9 +35,9 @@ in {
         qualities = [
           {
             name = "Bluray-2160p";
-            min = 50;
-            preferred = 180;
-            max = 350;
+            min = 120;
+            preferred = 220;
+            max = 450;
           }
           {
             name = "WEBDL-2160p";
@@ -132,6 +137,27 @@ in {
           trash_id = "64fb5f9858489bdac2af690e27c8f42f"; # UHD Bluray + WEB
           reset_unmatched_scores.enabled = true;
           min_format_score = -500;
+          upgrade = {
+            allowed = true;
+            until_quality = "Bluray|WEB-2160p";
+            until_score = 10000;
+          };
+          qualities = [
+            {
+              name = "Bluray|WEB-2160p";
+              qualities = [
+                "Bluray-2160p"
+                "WEBRip-2160p"
+                "WEBDL-2160p"
+              ];
+            }
+          ];
+        }
+        {
+          name = "4K Remux (2160p) – Englisch";
+          trash_id = "fd161a61e3ab826d3a22d53f935696dd"; # Remux + WEB 2160p
+          reset_unmatched_scores.enabled = true;
+          min_format_score = -500;
         }
       ];
 
@@ -152,7 +178,7 @@ in {
           trash_ids = [
             "923b6abef9b17f937fab56cfcf89e1f1" # DV (w/o HDR fallback) - causes wrong colors on non-DV TVs
           ];
-          assign_scores_to = assignScore (-10000) (englishProfiles ++ ["4K (2160p) – Deutsch"]);
+          assign_scores_to = assignScore (-10000) (englishWithRemuxProfiles ++ ["4K (2160p) – Deutsch"]);
         }
         {
           trash_ids = [
@@ -169,7 +195,7 @@ in {
             "0a3f082873eb454bde444150b70253cc" # Extras
             "712d74cd88bceb883ee32f773656b1f5" # Sing-Along Versions
           ];
-          assign_scores_to = assignScore (-10000) englishProfiles;
+          assign_scores_to = assignScore (-10000) englishWithRemuxProfiles;
         }
 
         # Prefer Fire TV / TV Direct-Play audio codecs (no transcoding needed)
@@ -206,13 +232,13 @@ in {
             "90a6f9a284dff5103f6346090e6280c8" # LQ
             "e204b80c87be9497a8a6eaff48f72905" # LQ (Release Title)
           ];
-          assign_scores_to = assignScore (-200) englishProfiles;
+          assign_scores_to = assignScore (-200) englishWithRemuxProfiles;
         }
         {
           trash_ids = [
             "ae9b7c9ebde1f3bd336a8cbd1ec4c5e5" # No-RlsGroup
           ];
-          assign_scores_to = assignScore (-100) englishProfiles;
+          assign_scores_to = assignScore (-100) englishWithRemuxProfiles;
         }
       ];
     };
