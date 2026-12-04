@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
-    nixpkgs-stable.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.xz";
+    nixpkgs-stable.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
     systems.url = "github:nix-systems/default-linux";
 
     flake-parts = {
@@ -14,6 +14,12 @@
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Release branch matching nixpkgs-stable, for hosts pinned to the stable channel
+    home-manager-stable = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs-stable";
     };
 
     spicetify-nix = {
@@ -103,12 +109,25 @@
           );
           lib = nixpkgs.lib;
 
+          # Servers track the stable release (fewer breaking changes for stateful
+          # services such as PostgreSQL, Immich and Paperless); desktops track unstable.
+          stableHosts = ["haven"];
+          channelFor = host:
+            if builtins.elem host stableHosts
+            then {
+              nixpkgs = inputs.nixpkgs-stable;
+              home-manager = inputs.home-manager-stable;
+            }
+            else {inherit nixpkgs home-manager;};
+
           mkMod = import ./lib/mod.nix {inherit lib;} ./.;
           modSys = mkMod "modules/system";
           modHome = mkMod "modules/home";
         in
-          nixpkgs.lib.genAttrs hosts (host:
-            nixpkgs.lib.nixosSystem {
+          nixpkgs.lib.genAttrs hosts (host: let
+            channel = channelFor host;
+          in
+            channel.nixpkgs.lib.nixosSystem {
               system = "x86_64-linux";
               specialArgs = {
                 inherit inputs;
@@ -118,7 +137,7 @@
               modules = [
                 (hostDir + "/${host}/configuration.nix")
 
-                home-manager.nixosModules.home-manager
+                channel.home-manager.nixosModules.home-manager
                 {
                   home-manager.useGlobalPkgs = true;
                   home-manager.useUserPackages = true;
