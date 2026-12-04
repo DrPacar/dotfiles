@@ -270,7 +270,9 @@ in {
           ]
           ++ lib.optionals pCfg.officeSupport.enable ["tika.service" "gotenberg.service"]
         );
-        notifyUnits = lib.optional pCfg.exporter.enable "paperless-exporter.service";
+        notifyUnits =
+          ["paperless-secret-key.service"]
+          ++ lib.optional pCfg.exporter.enable "paperless-exporter.service";
         dependsOn = lib.optional (pl.usePostgres && (cfg.postgresql.enable or false)) "postgresql";
         inherit (pCfg.watchdog) failureThreshold startGraceSec;
         notifyBin = pl.notifyBin;

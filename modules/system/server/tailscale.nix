@@ -88,6 +88,8 @@ in {
       name = "Tailscale";
       health = {
         units = ["tailscaled.service"];
+        # Applies operator/DNS/route flags; a failure silently keeps stale settings
+        notifyUnits = ["tailscaled-set.service"];
         # Pure LocalAPI liveness: answered by tailscaled regardless of login state
         # or coordination-server reachability.
         probes = [

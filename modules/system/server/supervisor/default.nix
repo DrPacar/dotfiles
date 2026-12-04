@@ -185,6 +185,7 @@ in {
         {
           server-supervisor = {
             description = "Server liveness supervision pass";
+            onFailure = ["${failureTemplate}@%n.service"];
             # Timer-driven oneshot; manual `systemctl start` bursts must never lock it out
             unitConfig.StartLimitIntervalSec = 0;
             after = ["network.target"];
