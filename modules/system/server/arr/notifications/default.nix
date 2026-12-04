@@ -7,6 +7,11 @@
 }: let
   inherit (lib) mkIf mkMerge optionalAttrs;
   cfg = config.server.arr;
+  inherit (import ../../_lib.nix) mkHardenedServiceConfig;
+  syncHardening = mkHardenedServiceConfig {
+    inherit lib;
+    capabilities = ["CAP_DAC_READ_SEARCH"];
+  };
   notifyCfg = config.server.notify or {};
 
   notifyEnabled = cfg.notifications.enable && (notifyCfg.enable or false);
@@ -52,17 +57,19 @@ in {
         wantedBy = ["multi-user.target" "sonarr-notifications.service"];
         restartTriggers = [arrNotifyPkg ./scripts/arr-notify-sync.py];
 
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.writeShellScript "sonarr-notify-sync" ''
-            exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
-              --app sonarr \
-              --url http://127.0.0.1:${toString cfg.sonarr.port} \
-              --api-key-file "${config.sops.secrets.arr_sonarr_api_key.path}" \
-              --script-path "${arrNotifyPkg}/bin/arr-notify"
-          ''}";
-        };
+        serviceConfig =
+          syncHardening
+          // {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.writeShellScript "sonarr-notify-sync" ''
+              exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
+                --app sonarr \
+                --url http://127.0.0.1:${toString cfg.sonarr.port} \
+                --api-key-file "${config.sops.secrets.arr_sonarr_api_key.path}" \
+                --script-path "${arrNotifyPkg}/bin/arr-notify"
+            ''}";
+          };
       };
 
       # -------------------------------------------------------------------------
@@ -79,17 +86,19 @@ in {
         wantedBy = ["multi-user.target" "radarr-notifications.service"];
         restartTriggers = [arrNotifyPkg ./scripts/arr-notify-sync.py];
 
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.writeShellScript "radarr-notify-sync" ''
-            exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
-              --app radarr \
-              --url http://127.0.0.1:${toString cfg.radarr.port} \
-              --api-key-file "${config.sops.secrets.arr_radarr_api_key.path}" \
-              --script-path "${arrNotifyPkg}/bin/arr-notify"
-          ''}";
-        };
+        serviceConfig =
+          syncHardening
+          // {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.writeShellScript "radarr-notify-sync" ''
+              exec ${pkgs.python3}/bin/python3 ${./scripts/arr-notify-sync.py} \
+                --app radarr \
+                --url http://127.0.0.1:${toString cfg.radarr.port} \
+                --api-key-file "${config.sops.secrets.arr_radarr_api_key.path}" \
+                --script-path "${arrNotifyPkg}/bin/arr-notify"
+            ''}";
+          };
       };
     }
   ]);

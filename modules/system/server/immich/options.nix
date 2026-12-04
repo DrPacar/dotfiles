@@ -419,7 +419,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Immich";
-      interval = "2m";
     };
 
     notifications = mkNotificationOptions {

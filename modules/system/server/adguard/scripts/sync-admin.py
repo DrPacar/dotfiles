@@ -52,7 +52,7 @@ def sync_admin(config_path: Path, secret_path: Path, username: str) -> int:
     config_dir = config_path.parent
     if not config_dir.exists():
         config_dir.mkdir(parents=True, mode=0o750, exist_ok=True)
-        if uid != -1 or gid != -1:
+        if os.geteuid() == 0 and (uid != -1 or gid != -1):
             try:
                 os.chown(config_dir, uid, gid)
             except OSError:
@@ -111,7 +111,9 @@ def sync_admin(config_path: Path, secret_path: Path, username: str) -> int:
                 os.fsync(tf.fileno())
 
             temp_path.chmod(0o600)
-            if uid != -1 or gid != -1:
+            # Only root needs to hand the file to the service user; inside the
+            # adguardhome.service sandbox we already are that user.
+            if os.geteuid() == 0 and (uid != -1 or gid != -1):
                 try:
                     os.chown(temp_path, uid, gid)
                 except OSError:

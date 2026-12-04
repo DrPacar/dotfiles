@@ -5,7 +5,7 @@
   ...
 }: let
   inherit (lib) mkIf;
-  inherit (import ../_lib.nix) getDashboardServices;
+  inherit (import ../_lib.nix) getDashboardServices mkHardenedServiceConfig;
   cfg = config.server;
   dCfg = cfg.dashboard;
 
@@ -77,9 +77,11 @@ in {
           ExecStart = "${pkgs.python3}/bin/python3 ${./api.py} --port ${toString dCfg.apiPort} --services '${servicePortsJson}' --paths '${storagePathsJson}' --infra '${infraJson}'";
           Restart = "always";
           RestartSec = 3;
-          ProtectHome = true;
-          PrivateTmp = true;
-          NoNewPrivileges = true;
+          UMask = "0077";
+        }
+        // mkHardenedServiceConfig {
+          inherit lib;
+          capabilities = [];
         }
         // lib.optionalAttrs dCfg.resources.enable {
           CPUWeight = dCfg.resources.cpuWeight;
@@ -87,6 +89,21 @@ in {
           MemoryHigh = dCfg.resources.memoryHigh;
           MemoryMax = dCfg.resources.memoryMax;
         };
+    };
+
+    server.services.dashboard-api = {
+      name = "Server Dashboard API";
+      port = dCfg.apiPort;
+      health = {
+        units = ["server-dashboard-api.service"];
+        probes = [
+          {
+            name = "Telemetry API";
+            url = "http://127.0.0.1:${toString dCfg.apiPort}/api/stats";
+            expectBody = "\"system\"";
+          }
+        ];
+      };
     };
 
     server.checks.dashboard = {

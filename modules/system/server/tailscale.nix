@@ -84,6 +84,24 @@ in {
 
     systemd.services.tailscaled.serviceConfig = mkResourceServiceConfig lib tsCfg.resources;
 
+    server.services.tailscale = {
+      name = "Tailscale";
+      health = {
+        units = ["tailscaled.service"];
+        # Pure LocalAPI liveness: answered by tailscaled regardless of login state
+        # or coordination-server reachability.
+        probes = [
+          {
+            name = "LocalAPI";
+            type = "command";
+            command = ["${config.services.tailscale.package}/bin/tailscale" "version" "--daemon"];
+            timeout = 10;
+          }
+        ];
+        failureThreshold = 5;
+      };
+    };
+
     networking.firewall.trustedInterfaces = mkIf tsCfg.trustedInterface [
       config.services.tailscale.interfaceName
     ];

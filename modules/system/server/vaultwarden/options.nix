@@ -89,7 +89,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Vaultwarden /alive endpoint";
-      interval = "2m";
     };
 
     notifications = mkNotificationOptions {

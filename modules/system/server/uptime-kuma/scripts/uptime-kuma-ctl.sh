@@ -132,7 +132,7 @@ sync)
 	journalctl -u uptime-kuma-sync.service -n 20 --no-pager
 	;;
 logs)
-	journalctl -u uptime-kuma.service -u uptime-kuma-sync.service -u uptime-kuma-watchdog.service -n "${1:-60}" --no-pager
+	journalctl -n "${1:-60}" --no-pager _SYSTEMD_UNIT=uptime-kuma.service + UNIT=uptime-kuma.service + _SYSTEMD_UNIT=uptime-kuma-sync.service + SERVER_SERVICE=uptime-kuma
 	;;
 help | -h | --help)
 	cat <<'EOF'
@@ -143,7 +143,7 @@ Commands:
   check         Verify active systemd unit and HTTP /api/entry-page response
   monitors      List all configured monitors with latest heartbeat state and latency (sudo)
   sync          Re-run declarative uptime-kuma-sync.service and display output (sudo)
-  logs [n]      Show last [n] journal lines (default 60) for uptime-kuma, sync, and watchdog
+  logs [n]      Show last [n] journal lines (default 60) for uptime-kuma, sync, and its supervisor
 EOF
 	;;
 *)

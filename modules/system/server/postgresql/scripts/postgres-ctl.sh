@@ -157,7 +157,7 @@ vacuum)
 	run_vacuum_analyze
 	;;
 logs)
-	journalctl -u postgresql.service -u postgres-watchdog.service -n "${1:-60}" --no-pager
+	journalctl -n "${1:-60}" --no-pager _SYSTEMD_UNIT=postgresql.service + UNIT=postgresql.service + SERVER_SERVICE=postgresql
 	;;
 help | -h | --help)
 	cat <<'EOF'
@@ -168,7 +168,7 @@ Commands:
   check         Verify PostgreSQL systemd state, socket readiness, and SQL query health
   stats         Show database sizes, buffer cache hit ratios, connections, and bgwriter stats (sudo)
   vacuum        Run VACUUM (ANALYZE) across all non-template databases (sudo)
-  logs [n]      Show last [n] journal lines (default 60) for postgresql and watchdog
+  logs [n]      Show last [n] journal lines (default 60) for postgresql and its supervisor
 EOF
 	;;
 *)

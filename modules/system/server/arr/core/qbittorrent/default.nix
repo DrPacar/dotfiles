@@ -18,21 +18,6 @@
         --group "${cfg.mediaGroup}"
     '';
   };
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "arr-qbit-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      qbit.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString cfg.qbittorrent.watchdog.failureThreshold;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
 in {
   config = mkIf (cfg.enable && cfg.qbittorrent.enable) {
     assertions = [
@@ -182,26 +167,6 @@ in {
           StartLimitIntervalSec = 0;
         };
       };
-
-      qbittorrent-watchdog = mkIf cfg.qbittorrent.watchdog.enable {
-        description = "Health check and auto-recovery for qBittorrent and its WebUI proxy";
-        serviceConfig = {
-          Type = "oneshot";
-          RuntimeDirectory = "arr-qbittorrent";
-          RuntimeDirectoryPreserve = "yes";
-          ExecStart = "${watchdogScript}/bin/arr-qbit-watchdog";
-        };
-      };
-    };
-
-    systemd.timers.qbittorrent-watchdog = mkIf cfg.qbittorrent.watchdog.enable {
-      description = "Timer for qBittorrent WebUI health check";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = cfg.qbittorrent.watchdog.interval;
-        RandomizedDelaySec = "10s";
-      };
     };
 
     server.services.qbittorrent = {
@@ -233,6 +198,25 @@ in {
         order = 30;
         label = "arr qbit check";
         command = ["arr" "qbit" "check"];
+      };
+      # The WebUI is reached through the host proxy when VPN-confined; probing is
+      # suspended while the tunnel unit is down so the VPN watchdog owns recovery.
+      health = {
+        units = lib.optionals cfg.qbittorrent.watchdog.enable (
+          ["qbittorrent.service"]
+          ++ lib.optional qbit.vpnEnabled "qbittorrent-webui-proxy.service"
+        );
+        requireActive = lib.optional qbit.vpnEnabled "${qbit.vpnNs}.service";
+        inherit (cfg.qbittorrent.watchdog) failureThreshold;
+        startGraceSec = 180;
+        notifyBin = qbit.notifyBin;
+        probes = [
+          {
+            name = "WebUI";
+            url = "${qbit.webuiUrl}/";
+            unit = "qbittorrent.service";
+          }
+        ];
       };
     };
   };

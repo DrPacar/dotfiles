@@ -88,6 +88,15 @@ in {
         User = "root";
         PrivateTmp = true;
         ProtectHome = true;
+        NoNewPrivileges = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
         MemoryHigh = "64M";
         MemoryMax = "128M";
         ExecStart = "${portForwardScript}/bin/protonvpn-port-forward";

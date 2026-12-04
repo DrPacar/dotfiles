@@ -28,8 +28,9 @@ in {
 
     allowedInterfaces = mkOption {
       type = types.listOf types.str;
-      default = [];
-      description = "Optional list of interfaces to restrict firewall openings for SSH when openFirewall is true. Empty opens globally.";
+      default = cfg.firewall.interfaces;
+      defaultText = lib.literalExpression "config.server.firewall.interfaces";
+      description = "Interfaces on which the SSH port is opened when openFirewall is true (empty opens on all interfaces). Source restrictions from server.firewall.allowedSources apply.";
     };
 
     allowedUsers = mkOption {
@@ -73,7 +74,7 @@ in {
     services.openssh = {
       enable = true;
       ports = [sshCfg.port];
-      openFirewall = sshCfg.openFirewall && (sshCfg.allowedInterfaces == []);
+      openFirewall = false;
 
       settings =
         {
@@ -95,13 +96,23 @@ in {
         };
     };
 
-    networking.firewall.interfaces = mkIf (sshCfg.openFirewall && sshCfg.allowedInterfaces != []) (
-      lib.genAttrs (lib.filter (i: i != "lo") sshCfg.allowedInterfaces) (_: {
-        allowedTCPPorts = [sshCfg.port];
-      })
-    );
+    server.firewall.rules.openssh = mkIf sshCfg.openFirewall {
+      tcp = [sshCfg.port];
+      interfaces = lib.filter (i: i != "lo") sshCfg.allowedInterfaces;
+    };
 
     users.users.${cfg.adminUser}.openssh.authorizedKeys.keys =
       optionals (sshCfg.authorizedKeys != []) sshCfg.authorizedKeys;
+
+    # Alert-only supervision: a failing sshd is reported and revived, but never
+    # restarted by a probe (that could cut an administrator's live session).
+    server.services.openssh = {
+      name = "OpenSSH";
+      health = {
+        units = ["sshd.service"];
+        autoRestart = true;
+        probes = [];
+      };
+    };
   };
 }

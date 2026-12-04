@@ -53,6 +53,14 @@ in {
 
     systemd.services.smartd.serviceConfig = mkResourceServiceConfig lib sCfg.resources;
 
+    server.services.smartd = {
+      name = "SMART Monitoring";
+      health = {
+        units = ["smartd.service"];
+        notifyBin = sd.notifyBin;
+      };
+    };
+
     server.checks.smartd = mkIf sCfg.cli.enable {
       enable = true;
       order = 150;

@@ -5,6 +5,7 @@
   ...
 }: let
   inherit (lib) mkIf optional optionals optionalAttrs;
+  inherit (import ../_lib.nix) mkHardenedServiceConfig;
   cfg = config.server;
   bzCfg = cfg.beszel;
   bz = import ./_lib.nix {inherit config lib pkgs;};
@@ -29,16 +30,23 @@ in {
       after = ["network.target"];
       wantedBy = ["multi-user.target"];
 
-      serviceConfig = {
-        Type = "simple";
-        ExecStart = "${pkgs.beszel}/bin/beszel-hub serve --http 127.0.0.1:${toString bzCfg.port} --dir /var/lib/beszel-hub";
-        Restart = "on-failure";
-        RestartSec = 5;
-        StateDirectory = "beszel-hub";
-        DynamicUser = true;
-        MemoryHigh = "256M";
-        MemoryMax = "512M";
-      };
+      serviceConfig =
+        {
+          # exec: the sandboxed beszel-sync needs the StateDirectory to exist
+          Type = "exec";
+          ExecStart = "${pkgs.beszel}/bin/beszel-hub serve --http 127.0.0.1:${toString bzCfg.port} --dir /var/lib/beszel-hub";
+          Restart = "on-failure";
+          RestartSec = 5;
+          StateDirectory = "beszel-hub";
+          DynamicUser = true;
+          UMask = "0077";
+          MemoryHigh = "256M";
+          MemoryMax = "512M";
+        }
+        // mkHardenedServiceConfig {
+          inherit lib;
+          capabilities = [];
+        };
     };
 
     # 2. Beszel Agent (Local metrics, SMART, systemd & Intel iGPU collector)
@@ -75,6 +83,21 @@ in {
         StateDirectory = "beszel-agent";
         MemoryHigh = "128M";
         MemoryMax = "256M";
+        # Stays root (SMART ioctls, GPU perf counters, systemd D-Bus); only the
+        # filesystem and kernel-facing surface is locked down.
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = "read-only";
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
+        RestrictAddressFamilies = ["AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK"];
         EnvironmentFile = mkIf (bzCfg.agent.environmentFile != null) bzCfg.agent.environmentFile;
       };
     };
@@ -95,16 +118,33 @@ in {
         ./scripts/beszel-sync.py
       ];
 
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = pkgs.writeShellScript "beszel-sync" ''
-          set -euo pipefail
-          exec ${pkgs.python3}/bin/python3 ${./scripts/beszel-sync.py} \
-            --config ${syncConfigFile} \
-            --systemctl ${pkgs.systemd}/bin/systemctl
-        '';
-      };
+      serviceConfig =
+        {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = pkgs.writeShellScript "beszel-sync" ''
+            set -euo pipefail
+            exec ${pkgs.python3}/bin/python3 ${./scripts/beszel-sync.py} \
+              --config ${syncConfigFile} \
+              --systemctl ${pkgs.systemd}/bin/systemctl
+          '';
+        }
+        // mkHardenedServiceConfig {
+          inherit lib;
+          # Root edits the DynamicUser-owned PocketBase DB, then restarts the hub
+          writablePaths = ["/var/lib/private/beszel-hub"];
+          capabilities = ["CAP_CHOWN" "CAP_DAC_OVERRIDE" "CAP_DAC_READ_SEARCH" "CAP_FOWNER"];
+        };
+    };
+
+    server.backup = {
+      paths = ["/var/lib/private/beszel-hub/id_ed25519"];
+      sqlite = [
+        {
+          path = "/var/lib/private/beszel-hub/data.db";
+          destName = "beszel.sqlite3";
+        }
+      ];
     };
 
     server.services.beszel = {
@@ -136,6 +176,10 @@ in {
         label = "beszel check";
         command = ["beszel-ctl" "check"];
         needsRoot = true;
+      };
+      health = {
+        units = ["beszel-hub.service"] ++ optional bz.agentEnabled "beszel-agent.service";
+        notifyUnits = optional (bzCfg.notifications.ntfy.enable || bzCfg.alerts.enable) "beszel-sync.service";
       };
     };
   };

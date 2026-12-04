@@ -151,7 +151,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Samba SMB";
-      interval = "3m";
     };
 
     notifications = mkNotificationOptions {

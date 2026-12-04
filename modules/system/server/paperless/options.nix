@@ -303,7 +303,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Paperless-ngx";
-      interval = "2m";
     };
 
     notifications = mkNotificationOptions {

@@ -102,7 +102,7 @@ testparm)
 	testparm -s
 	;;
 logs)
-	journalctl -u samba-smbd.service -u samba-wsdd.service -u samba-nmbd.service -u samba-watchdog.service -n "${1:-60}" --no-pager
+	journalctl -n "${1:-60}" --no-pager _SYSTEMD_UNIT=samba-smbd.service + UNIT=samba-smbd.service + _SYSTEMD_UNIT=samba-wsdd.service + _SYSTEMD_UNIT=samba-nmbd.service + SERVER_SERVICE=samba
 	;;
 help | -h | --help)
 	cat <<'EOF'
@@ -113,7 +113,7 @@ Commands:
   check         Verify active Samba units, TCP port 445 listener, and smb.conf validity
   sessions      Show active SMB client sessions, open shares, and file locks (sudo)
   testparm      Dump parsed active Samba configuration (testparm -s)
-  logs [n]      Show last [n] journal lines (default 60) for Samba services and watchdog
+  logs [n]      Show last [n] journal lines (default 60) for Samba services and their supervisor
 EOF
 	;;
 *)

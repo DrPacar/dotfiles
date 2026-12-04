@@ -6,6 +6,7 @@
 }: let
   inherit (lib) mkIf mkEnableOption optionalString;
   cfg = config.server.arr;
+  inherit (import ../../../_lib.nix) mkHardenedServiceConfig;
   qbit = import ./_lib.nix {inherit config lib pkgs;};
 
   stalledCleanerScript = pkgs.writeShellApplication {
@@ -56,16 +57,18 @@ in {
         lib.optional cfg.sonarr.enable "sonarr.service"
         ++ lib.optional cfg.radarr.enable "radarr.service"
         ++ ["qbittorrent.service"];
-      serviceConfig = {
-        Type = "oneshot";
-        StateDirectory = "arr-stalled-cleaner";
-        ExecStart = "${stalledCleanerScript}/bin/arr-stalled-cleaner";
-        User = cfg.mediaUser;
-        Group = cfg.mediaGroup;
-        PrivateTmp = true;
-        ProtectHome = true;
-        NoNewPrivileges = true;
-      };
+      serviceConfig =
+        {
+          Type = "oneshot";
+          StateDirectory = "arr-stalled-cleaner";
+          ExecStart = "${stalledCleanerScript}/bin/arr-stalled-cleaner";
+          User = cfg.mediaUser;
+          Group = cfg.mediaGroup;
+        }
+        // mkHardenedServiceConfig {
+          inherit lib;
+          capabilities = [];
+        };
     };
 
     systemd.timers.arr-stalled-cleaner = {

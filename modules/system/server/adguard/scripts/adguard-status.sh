@@ -27,8 +27,7 @@ EXPECTED_LAN_IP="${EXPECTED_LAN_IP:-}"
 TAILSCALE_IP="${TAILSCALE_IP:-}"
 
 UNIT="adguardhome.service"
-SYNC_UNIT="adguardhome-admin-sync.service"
-WATCHDOG_TIMER="adguardhome-watchdog.timer"
+SUPERVISOR_KEY="adguard"
 
 SUDO=""
 if [ "$EUID" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
@@ -157,17 +156,15 @@ do_selftest() {
 		run_check "Service $UNIT is active" 1 "inactive"
 	fi
 
-	if systemctl is-active --quiet "$SYNC_UNIT"; then
-		run_check "Admin sync unit $SYNC_UNIT succeeded" 0
-	else
-		run_check "Admin sync unit $SYNC_UNIT succeeded" 1 "inactive"
-	fi
-
-	if systemctl is-active --quiet "$WATCHDOG_TIMER" 2>/dev/null; then
-		run_check "Watchdog timer $WATCHDOG_TIMER is active" 0
-	else
-		run_check "Watchdog timer $WATCHDOG_TIMER is active" 1 "inactive"
-	fi
+	SUP_STATE="$(server-supervisor state "$SUPERVISOR_KEY" 2>/dev/null || echo unavailable)"
+	case "$SUP_STATE" in
+	healthy | starting | unknown)
+		run_check "Supervisor state for ${SUPERVISOR_KEY}: ${SUP_STATE}" 0
+		;;
+	*)
+		run_check "Supervisor state for ${SUPERVISOR_KEY}: ${SUP_STATE}" 1 "$SUP_STATE"
+		;;
+	esac
 
 	# Check 2: Port 53 listener & stub listener disabled
 	if ss -tuln 2>/dev/null | grep -qE ":${DNS_PORT}[[:space:]]"; then
@@ -274,8 +271,7 @@ do_status() {
 
 	for svc_label_pair in \
 		"AdGuard Service:${UNIT}" \
-		"Admin Sync:${SYNC_UNIT}" \
-		"Watchdog Timer:${WATCHDOG_TIMER}"; do
+		"Supervisor Timer:server-supervisor.timer"; do
 		local label="${svc_label_pair%%:*}"
 		local svc="${svc_label_pair#*:}"
 		if systemctl is-active --quiet "$svc" 2>/dev/null; then

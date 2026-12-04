@@ -27,7 +27,7 @@ in {
     openFirewall = mkOption {
       type = types.bool;
       default = true;
-      description = "Open HTTP (httpPort) and HTTPS (443) ports in the host firewall.";
+      description = "Open HTTP (httpPort) and HTTPS (443, plus UDP 443 for h3) via server.firewall (interface/source scoping applies).";
     };
 
     acmeEmail = mkOption {
@@ -147,7 +147,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Caddy reverse proxy and Admin API";
-      interval = "3m";
     };
 
     notifications = mkNotificationOptions {
