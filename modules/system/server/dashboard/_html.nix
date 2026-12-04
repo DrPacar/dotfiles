@@ -23,9 +23,14 @@
   hidden = dCfg.hiddenServices or [];
   visibleServices = builtins.filter (s: !(builtins.elem s.serviceKey hidden)) servicesList;
   countGroup = grp: builtins.length (builtins.filter (s: (groupForCategory s.category) == grp) visibleServices);
-  baseDomain = serverCfg.domain or "";
+  # `or` only covers missing attributes; domains are nullable options
+  orEmpty = v:
+    if v == null
+    then ""
+    else v;
+  baseDomain = orEmpty (serverCfg.domain or null);
   shortSubLabel = s: let
-    dom = s.domain or "";
+    dom = orEmpty (s.domain or null);
   in
     if baseDomain != "" && dom == baseDomain
     then s.subdomain
@@ -177,16 +182,16 @@
             </div>
             <div class="card-body">
               <div class="card-category">${s.category}</div>
-              <h3><a href="http://${s.subdomain}.${hostName}" class="card-title-link" data-subdomain="${s.subdomain}" data-target-domain="${s.domain or ""}" data-port="${toString s.port}">${s.name}</a></h3>
+              <h3><a href="http://${s.subdomain}.${hostName}" class="card-title-link" data-subdomain="${s.subdomain}" data-target-domain="${orEmpty (s.domain or null)}" data-port="${toString s.port}">${s.name}</a></h3>
               <p class="card-desc">${s.desc}</p>
             </div>
           </div>
           <div class="card-actions">
-            <a href="http://${s.subdomain}.${hostName}" class="btn-primary" data-subdomain="${s.subdomain}" data-target-domain="${s.domain or ""}" data-port="${toString s.port}">
+            <a href="http://${s.subdomain}.${hostName}" class="btn-primary" data-subdomain="${s.subdomain}" data-target-domain="${orEmpty (s.domain or null)}" data-port="${toString s.port}">
               Öffnen &rarr;
             </a>
             <div class="links-row">
-              <a href="http://${s.subdomain}.${hostName}" class="pill-link" data-subdomain-pill="${s.subdomain}" data-target-domain="${s.domain or ""}" data-port="${toString s.port}" title="Subdomain aufrufen">
+              <a href="http://${s.subdomain}.${hostName}" class="pill-link" data-subdomain-pill="${s.subdomain}" data-target-domain="${orEmpty (s.domain or null)}" data-port="${toString s.port}" title="Subdomain aufrufen">
                 ${shortSubLabel s}
               </a>
               <button type="button" class="pill-copy" data-copy-url="${s.subdomain}" title="URL in Zwischenablage kopieren" aria-label="URL kopieren">Kopieren</button>

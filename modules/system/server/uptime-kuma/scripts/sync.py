@@ -49,7 +49,16 @@ def sync_kuma(db_path: str, config_path: str, restart_service: str = None) -> in
     # 1. Determine user_id
     cur.execute("SELECT id FROM user ORDER BY id ASC LIMIT 1")
     user_row = cur.fetchone()
-    user_id = user_row[0] if user_row else 1
+    if not user_row:
+        # Monitors and notifications reference user(id); a fresh instance has no
+        # user until the setup wizard ran, so every insert would violate the FK.
+        print(
+            "Uptime Kuma has no admin user yet (complete the setup wizard in the web UI); "
+            "skipping sync. Re-run afterwards with: systemctl restart uptime-kuma-sync"
+        )
+        conn.close()
+        return 0
+    user_id = user_row[0]
 
     # 2. Sync Monitors
     desired_monitors = cfg.get("monitors", [])
