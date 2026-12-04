@@ -5,9 +5,12 @@
   ...
 }: let
   inherit (lib) mkDefault mkIf optional optionals;
+
+  # Locally answered name probed by server-supervisor: exercises AdGuard's DNS
+  # engine without depending on upstream resolvers (no restarts on ISP outages).
+  healthProbeDomain = "supervisor-probe.adguard.internal";
   cfg = config.server;
   adg = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   mkRulePrefix = includeSubdomains: domain:
     if includeSubdomains
@@ -117,31 +120,18 @@
     ps.pyyaml
   ]);
 
+  # Runs as ExecStartPre inside adguardhome.service (DynamicUser sandbox), after the
+  # upstream settings merge; the password arrives via LoadCredential, so no root
+  # helper ever touches the state directory.
   syncAdminScript = pkgs.writeShellApplication {
     name = "adguardhome-admin-sync";
     runtimeInputs = [pythonWithBcrypt];
     text = ''
       exec python3 ${./scripts/sync-admin.py} \
-        --config "/var/lib/AdGuardHome/AdGuardHome.yaml" \
-        --secret "${toString cfg.adguard.passwordSecret}" \
+        --config "$STATE_DIRECTORY/AdGuardHome.yaml" \
+        --secret "$CREDENTIALS_DIRECTORY/admin-password" \
         --username "${cfg.adguard.adminUser}"
     '';
-  };
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "adguardhome-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      python3
-      coreutils
-    ];
-    runtimeEnv =
-      adg.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString cfg.adguard.watchdog.failureThreshold;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
   };
 in {
   # Automatically ignore router DHCP DNS on the AdGuard host so the server never
@@ -179,16 +169,18 @@ in {
       ++ rewriteAssertions;
 
     sops.secrets.services_password = mkIf cfg.adguard.manageSecret {
-      restartUnits = ["adguardhome-admin-sync.service" "adguardhome.service"];
+      restartUnits = ["adguardhome.service"];
     };
 
     # Use local AdGuardHome resolver as primary host nameserver so direct /etc/resolv.conf
     # readers also get split-DNS rewrites and ad-blocking ahead of VPN DNS fallbacks.
     networking.nameservers = mkDefault ["127.0.0.1"];
 
-    # Open DNS port 53 (TCP & UDP) for LAN and Tailscale clients
-    networking.firewall.allowedTCPPorts = [53];
-    networking.firewall.allowedUDPPorts = [53];
+    # DNS (TCP & UDP 53) for LAN and Tailscale clients, scoped by server.firewall
+    server.firewall.rules.adguard-dns = mkIf cfg.adguard.openFirewall {
+      tcp = [53];
+      udp = [53];
+    };
 
     # Disable systemd-resolved DNSStubListener on 127.0.0.53:53 so AdGuard can bind 0.0.0.0:53
     services.resolved.settings = {
@@ -198,26 +190,9 @@ in {
     };
 
     # -------------------------------------------------------------------------
-    # Systemd Services, VPN Ordering, Resource Limits & Watchdog
+    # Systemd Services, VPN Ordering & Resource Limits
     # -------------------------------------------------------------------------
     systemd.services = {
-      adguardhome-admin-sync = {
-        description = "Synchronize AdGuard Home admin credentials from SOPS";
-        after = ["sops-nix.service"];
-        before = ["adguardhome.service"];
-        requiredBy = ["adguardhome.service"];
-        wantedBy = ["multi-user.target"];
-
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          PrivateTmp = true;
-          ProtectHome = true;
-          NoNewPrivileges = true;
-          ExecStart = "${syncAdminScript}/bin/adguardhome-admin-sync";
-        };
-      };
-
       adguardhome = let
         waitSystemVpn = adg.systemVpnEnabled && !cfg.adguard.bypassSystemVpn;
         vpnUnit = "wg-quick-${adg.systemVpnIface}.service";
@@ -226,6 +201,8 @@ in {
         after = optional waitSystemVpn vpnUnit;
 
         serviceConfig = {
+          LoadCredential = ["admin-password:${toString cfg.adguard.passwordSecret}"];
+          ExecStartPre = lib.mkAfter ["${syncAdminScript}/bin/adguardhome-admin-sync"];
           Group = mkIf (cfg.adguard.bypassSystemVpn && adg.systemVpnBypassActive) adg.systemVpnBypassGroup;
           # 1.7M+ filter rules peak near ~1 GiB during reload/compilation
           MemoryHigh = "1G";
@@ -236,31 +213,7 @@ in {
           StartLimitIntervalSec = lib.mkForce 0;
         };
       };
-
-      adguardhome-watchdog =
-        mkIf cfg.adguard.watchdog.enable
-        (mkWatchdogUnit {
-          inherit lib;
-          name = "adguardhome-watchdog";
-          runtimeDirectory = "adguard-watchdog";
-          description = "Health check and auto-recovery for AdGuard Home";
-          timerDescription = "Timer for AdGuard Home WebUI & DNS health check";
-          script = watchdogScript;
-          interval = cfg.adguard.watchdog.interval;
-        }).service;
     };
-
-    systemd.timers.adguardhome-watchdog =
-      mkIf cfg.adguard.watchdog.enable
-      (mkWatchdogUnit {
-        inherit lib;
-        name = "adguardhome-watchdog";
-        runtimeDirectory = "adguard-watchdog";
-        description = "Health check and auto-recovery for AdGuard Home";
-        timerDescription = "Timer for AdGuard Home WebUI & DNS health check";
-        script = watchdogScript;
-        interval = cfg.adguard.watchdog.interval;
-      }).timer;
 
     # -------------------------------------------------------------------------
     # AdGuard Home Native NixOS Service Configuration
@@ -314,7 +267,16 @@ in {
             enabled = cfg.adguard.safeSearch.enable;
             inherit (cfg.adguard.safeSearch) bing duckduckgo ecosia google pixabay yandex youtube;
           };
-          rewrites = autoSingleRewrites ++ uniformRewrites;
+          rewrites =
+            autoSingleRewrites
+            ++ uniformRewrites
+            ++ [
+              {
+                domain = healthProbeDomain;
+                answer = "127.0.0.1";
+                enabled = true;
+              }
+            ];
         };
         user_rules =
           optionals (cfg.adguard.tailscaleIp != null && cfg.adguard.lanIp != null) (
@@ -370,6 +332,8 @@ in {
       };
     };
 
+    server.backup.paths = ["/var/lib/private/AdGuardHome/AdGuardHome.yaml"];
+
     server.services.adguard = {
       name = "AdGuard Home";
       port = cfg.adguard.port;
@@ -408,6 +372,24 @@ in {
         order = 50;
         label = "adguard check";
         command = ["adguard" "check"];
+      };
+      health = {
+        units = lib.optional cfg.adguard.watchdog.enable "adguardhome.service";
+        inherit (cfg.adguard.watchdog) failureThreshold startGraceSec;
+        notifyBin = adg.notifyBin;
+        probes = [
+          {
+            name = "Web UI";
+            url = "http://127.0.0.1:${toString cfg.adguard.port}/login.html";
+            expectStatus = [200];
+          }
+          {
+            name = "DNS engine";
+            type = "dns";
+            port = 53;
+            query = healthProbeDomain;
+          }
+        ];
       };
     };
   };

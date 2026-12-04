@@ -1,4 +1,4 @@
-# Shared helper builders across server modules (notifications, resource limits, watchdogs, URLs).
+# Shared helper builders across server modules (notifications, resource limits, supervision, hardening, URLs).
 # Prefixed with '_' so lib/mod.nix does not auto-import this helper directly as a NixOS module.
 {
   mkNotifyBin = {
@@ -149,64 +149,87 @@
     };
   };
 
+  # Per-service liveness supervision knobs consumed by server-supervisor via
+  # server.services.<name>.health (see supervisor/default.nix).
   mkWatchdogOptions = {
     lib,
     serviceName,
-    interval ? "1m",
     failureThreshold ? 3,
+    startGraceSec ? 120,
     extraOptions ? {},
   }: let
     inherit (lib) mkEnableOption mkOption types;
   in
     {
-      enable = mkEnableOption "autonomous watchdog monitoring ${serviceName}" // {default = true;};
-
-      interval = mkOption {
-        type = types.str;
-        default = interval;
-        description = "Check interval in systemd calendar/time-span format.";
-      };
+      enable = mkEnableOption "liveness supervision of ${serviceName} (probe-triggered restarts and failed-unit revival)" // {default = true;};
 
       failureThreshold = mkOption {
         type = types.ints.positive;
         default = failureThreshold;
-        description = "Consecutive failed checks before restarting the service.";
+        description = "Consecutive failed supervision passes before the service is restarted.";
+      };
+
+      startGraceSec = mkOption {
+        type = types.ints.unsigned;
+        default = startGraceSec;
+        description = "Seconds after (re)start during which probe failures of ${serviceName} are ignored.";
       };
     }
     // extraOptions;
 
-  mkWatchdogUnit = {
+  # Baseline systemd sandbox for the stack's own helper units (sync/setup oneshots,
+  # APIs, supervisors). Everything is read-only except `writablePaths`; network access
+  # is limited to loopback-capable inet sockets unless disabled.
+  #   capabilities = null keeps the bounding set untouched (use for root units whose
+  #   needs are not fully known); a list restricts it (empty list drops everything).
+  mkHardenedServiceConfig = {
     lib,
-    name,
-    runtimeDirectory ? name,
-    description,
-    timerDescription ? "Timer for ${name}",
-    script,
-    interval,
-    after ? [],
-  }: {
-    service =
-      {
-        inherit description;
-        serviceConfig = {
-          Type = "oneshot";
-          RuntimeDirectory = runtimeDirectory;
-          RuntimeDirectoryPreserve = "yes";
-          ExecStart = lib.getExe script;
-        };
-      }
-      // lib.optionalAttrs (after != []) {inherit after;};
-
-    timer = {
-      description = timerDescription;
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = interval;
-        RandomizedDelaySec = "10s";
-      };
+    writablePaths ? [],
+    readOnlyPaths ? [],
+    network ? true,
+    netlink ? false,
+    capabilities ? null,
+    privateDevices ? true,
+    protectHome ? true,
+    memoryDenyWriteExecute ? true,
+    restrictNamespaces ? true,
+    protectSystem ? "strict",
+    syscallFilter ? ["@system-service"],
+  }:
+    {
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      PrivateDevices = privateDevices;
+      ProtectSystem = protectSystem;
+      ProtectHome = protectHome;
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectKernelLogs = true;
+      ProtectControlGroups = true;
+      ProtectClock = true;
+      ProtectHostname = true;
+      RestrictSUIDSGID = true;
+      RestrictRealtime = true;
+      RestrictNamespaces = restrictNamespaces;
+      LockPersonality = true;
+      MemoryDenyWriteExecute = memoryDenyWriteExecute;
+      SystemCallArchitectures = "native";
+      SystemCallFilter = syscallFilter;
+      SystemCallErrorNumber = "EPERM";
+      RestrictAddressFamilies =
+        ["AF_UNIX"]
+        ++ lib.optionals network ["AF_INET" "AF_INET6"]
+        ++ lib.optional netlink "AF_NETLINK";
+    }
+    // lib.optionalAttrs (writablePaths != []) {ReadWritePaths = writablePaths;}
+    // lib.optionalAttrs (readOnlyPaths != []) {ReadOnlyPaths = readOnlyPaths;}
+    // lib.optionalAttrs (capabilities != null) {
+      CapabilityBoundingSet =
+        if capabilities == []
+        then [""]
+        else capabilities;
+      AmbientCapabilities = [""];
     };
-  };
 
   mkExternalUrl = {
     config,

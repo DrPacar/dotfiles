@@ -197,7 +197,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "Uptime Kuma";
-      interval = "3m";
     };
 
     sync = {

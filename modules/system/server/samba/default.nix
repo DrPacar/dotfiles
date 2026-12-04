@@ -8,7 +8,6 @@
   cfg = config.server;
   sCfg = cfg.samba;
   sb = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkWatchdogUnit;
 
   shareToSamba = _name: shareCfg:
     {
@@ -103,32 +102,6 @@
       })
     sCfg.extraGlobalConfig
   ];
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "samba-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      samba
-      iproute2
-      coreutils
-    ];
-    runtimeEnv =
-      sb.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString sCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = sb.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "samba-watchdog";
-    description = "Health check and auto-recovery for Samba";
-    timerDescription = "Timer for Samba health check";
-    script = watchdogScript;
-    interval = sCfg.watchdog.interval;
-  };
 in {
   config = mkIf (cfg.enable && sCfg.enable) {
     assertions = [
@@ -162,7 +135,7 @@ in {
 
     services.samba = {
       enable = true;
-      openFirewall = sCfg.openFirewall && (sb.externalInterfaces == []) && (!sCfg.disableNetbios);
+      openFirewall = false;
       nmbd.enable = !sCfg.disableNetbios;
       winbindd.enable = sCfg.enableWinbindd;
 
@@ -175,31 +148,30 @@ in {
 
     services.samba-wsdd = mkIf sCfg.wsdd {
       enable = true;
-      openFirewall = sCfg.openFirewall && (sb.externalInterfaces == []);
+      openFirewall = false;
       workgroup = "WORKGROUP";
       hostname = config.networking.hostName;
       interface = sCfg.wsddInterface;
     };
 
-    # Firewall: scope strictly to non-loopback interfaces when configured, and avoid NetBIOS ports when disabled
-    networking.firewall = lib.mkMerge [
-      (mkIf (sCfg.openFirewall && sb.externalInterfaces != []) {
-        interfaces = lib.genAttrs sb.externalInterfaces (iface: let
-          wsddHere = sCfg.wsdd && (sCfg.wsddInterface == null || sCfg.wsddInterface == iface);
-        in {
-          allowedTCPPorts =
-            [445]
-            ++ optionals (!sCfg.disableNetbios) [139]
-            ++ optionals wsddHere [5357];
-          allowedUDPPorts =
-            optionals (!sCfg.disableNetbios) [137 138]
-            ++ optionals wsddHere [3702];
-        });
-      })
-      (mkIf (sCfg.openFirewall && sb.externalInterfaces == [] && sCfg.disableNetbios) {
-        allowedTCPPorts = [445];
-      })
-    ];
+    # Firewall: SMB (+ NetBIOS when enabled) on the configured interfaces, WS-Discovery
+    # only where wsdd announces; interface/source scoping via server.firewall.
+    server.firewall.rules = mkIf sCfg.openFirewall {
+      samba = {
+        tcp = [445] ++ optionals (!sCfg.disableNetbios) [139];
+        udp = optionals (!sCfg.disableNetbios) [137 138];
+        # Fall back to server.firewall.interfaces when Samba is not interface-bound
+        interfaces = mkIf (sb.externalInterfaces != []) sb.externalInterfaces;
+      };
+      samba-wsdd = mkIf sCfg.wsdd {
+        tcp = [5357];
+        udp = [3702];
+        interfaces =
+          if sCfg.wsddInterface != null
+          then [sCfg.wsddInterface]
+          else mkIf (sb.externalInterfaces != []) sb.externalInterfaces;
+      };
+    };
 
     systemd.slices.system-samba = mkIf sCfg.resources.enable {
       sliceConfig = {
@@ -216,12 +188,7 @@ in {
           Slice = "system-samba.slice";
         };
       })
-      (mkIf sCfg.watchdog.enable {
-        samba-watchdog = watchdogUnit.service;
-      })
     ];
-
-    systemd.timers.samba-watchdog = mkIf sCfg.watchdog.enable watchdogUnit.timer;
 
     server.infraChecks = [
       {
@@ -252,6 +219,24 @@ in {
         order = 120;
         label = "samba check";
         command = ["samba-ctl" "check"];
+      };
+      health = {
+        units = lib.optionals sCfg.watchdog.enable (
+          ["samba-smbd.service"]
+          ++ optionals (!sCfg.disableNetbios) ["samba-nmbd.service"]
+          ++ optionals sCfg.enableWinbindd ["samba-winbindd.service"]
+          ++ optionals sCfg.wsdd ["samba-wsdd.service"]
+        );
+        inherit (sCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = sb.notifyBin;
+        probes = [
+          {
+            name = "SMB listener";
+            type = "tcp";
+            port = 445;
+            unit = "samba-smbd.service";
+          }
+        ];
       };
     };
   };

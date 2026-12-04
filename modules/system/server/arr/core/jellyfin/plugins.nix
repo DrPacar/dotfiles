@@ -6,6 +6,7 @@
 }: let
   inherit (lib) mkIf;
   cfg = config.server.arr;
+  inherit (import ../../../_lib.nix) mkHardenedServiceConfig;
   jellyfinUser = "jellyfin";
 in {
   config = mkIf (cfg.enable && cfg.jellyfin.enable) {
@@ -26,15 +27,20 @@ in {
       wants = ["jellyfin.service"];
       wantedBy = ["multi-user.target"];
 
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        User = jellyfinUser;
-        Group = cfg.mediaGroup;
-        ExecStart = [
-          "${pkgs.bash}/bin/bash ${./scripts/sync-opensubtitles.sh} --url http://${cfg.network.localAddress}:${toString cfg.jellyfin.port} --token-file ${config.sops.secrets.arr_jellyfin_api_key.path} --user-file ${config.sops.secrets.arr_opensubtitles_username.path} --pass-file ${config.sops.secrets.arr_opensubtitles_password.path}"
-        ];
-      };
+      serviceConfig =
+        mkHardenedServiceConfig {
+          inherit lib;
+          capabilities = [];
+        }
+        // {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          User = jellyfinUser;
+          Group = cfg.mediaGroup;
+          ExecStart = [
+            "${pkgs.bash}/bin/bash ${./scripts/sync-opensubtitles.sh} --url http://${cfg.network.localAddress}:${toString cfg.jellyfin.port} --token-file ${config.sops.secrets.arr_jellyfin_api_key.path} --user-file ${config.sops.secrets.arr_opensubtitles_username.path} --pass-file ${config.sops.secrets.arr_opensubtitles_password.path}"
+          ];
+        };
 
       path = with pkgs; [curl jq coreutils];
     };

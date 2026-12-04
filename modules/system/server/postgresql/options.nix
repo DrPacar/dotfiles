@@ -15,7 +15,7 @@ in {
     enable = mkOption {
       type = types.bool;
       default = false;
-      description = "Enable PostgreSQL NVMe/RAM performance tuning, resource guardrails, watchdog, and postgres-ctl CLI.";
+      description = "Enable PostgreSQL NVMe/RAM performance tuning, resource guardrails, liveness supervision, and postgres-ctl CLI.";
     };
 
     port = mkOption {
@@ -180,7 +180,6 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "PostgreSQL responsiveness";
-      interval = "3m";
     };
 
     notifications = mkNotificationOptions {

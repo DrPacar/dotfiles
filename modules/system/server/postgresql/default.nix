@@ -8,33 +8,7 @@
   cfg = config.server;
   pCfg = cfg.postgresql;
   pg = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkResourceServiceConfig mkWatchdogUnit;
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "postgres-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      postgresql
-      coreutils
-      util-linux
-    ];
-    runtimeEnv =
-      pg.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString pCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = pg.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "postgres-watchdog";
-    description = "Health check and auto-recovery for PostgreSQL";
-    timerDescription = "Timer for PostgreSQL health check";
-    script = watchdogScript;
-    interval = pCfg.watchdog.interval;
-  };
+  inherit (import ../_lib.nix) mkResourceServiceConfig;
 in {
   config = mkIf (cfg.enable && pCfg.enable) {
     assertions = [
@@ -91,16 +65,7 @@ in {
       ];
     };
 
-    systemd.services = lib.mkMerge [
-      {
-        postgresql.serviceConfig = mkResourceServiceConfig lib pCfg.resources;
-      }
-      (mkIf pCfg.watchdog.enable {
-        postgres-watchdog = watchdogUnit.service;
-      })
-    ];
-
-    systemd.timers.postgres-watchdog = mkIf pCfg.watchdog.enable watchdogUnit.timer;
+    systemd.services.postgresql.serviceConfig = mkResourceServiceConfig lib pCfg.resources;
 
     server.infraChecks = [
       {
@@ -131,6 +96,27 @@ in {
         order = 110;
         label = "postgres check";
         command = ["postgres-ctl" "check"];
+      };
+      health = {
+        units = lib.optional pCfg.watchdog.enable "postgresql.service";
+        inherit (pCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = pg.notifyBin;
+        # pg_isready needs no credentials and reports "rejecting connections"
+        # during crash recovery, which the start grace period absorbs.
+        probes = [
+          {
+            name = "Query readiness";
+            type = "command";
+            command = [
+              "${config.services.postgresql.package}/bin/pg_isready"
+              "--host=/run/postgresql"
+              "--port=${toString pCfg.port}"
+              "--timeout=5"
+              "--quiet"
+            ];
+            timeout = 10;
+          }
+        ];
       };
     };
   };

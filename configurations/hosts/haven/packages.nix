@@ -28,6 +28,23 @@
     domain = "lukpac.dev";
     tailscaleDomain = "gute-court.ts.net";
 
+    # Ingress policy for DNS, HTTP(S), SSH and SMB: LAN + Tailnet only. Source
+    # filtering keeps services private even with an accidental router port-forward
+    # or once the ISP hands out global IPv6 prefixes on the LAN.
+    firewall = {
+      interfaces = ["eno1" "tailscale0"];
+      allowedSources = {
+        ipv4 = [
+          "192.168.0.0/24" # LAN
+          "100.64.0.0/10" # Tailscale CGNAT
+        ];
+        ipv6 = [
+          "fe80::/10" # link-local
+          "fd00::/8" # ULA (incl. Tailscale fd7a:115c:a1e0::/48)
+        ];
+      };
+    };
+
     adguard = {
       enable = true;
       lanIp = "192.168.0.2";
@@ -65,7 +82,10 @@
 
     openssh = {
       enable = true;
-      allowedInterfaces = ["eno1" "tailscale0"];
+      authorizedKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9ahMh0Tcn58e2gANWRpyECO/zGO/At2tk7eD70KGxl luka@lighthouse"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEK+FcUtXmUuiDkdlye5eDnlWipnPwzQmBFVGogWvUlM luka@raindrop"
+      ];
     };
 
     samba = {
@@ -256,34 +276,13 @@
         RandomizedDelaySec = "15m";
       };
       pruneOpts = ["--keep-last 1"];
-      databases = {
-        postgresql.enable = true; # Immich & Paperless-ngx PostgreSQL databases
-        sqlite = [
-          {
-            path = "/var/lib/private/uptime-kuma/kuma.db";
-            destName = "uptime-kuma.sqlite3";
-          }
-          {
-            path = "/var/lib/private/beszel-hub/data.db";
-            destName = "beszel.sqlite3";
-          }
-        ];
-      };
+      # Service state (Immich, Paperless, Vaultwarden, AdGuard, ntfy, Beszel, Uptime Kuma,
+      # Arr backups and the PostgreSQL dump) is registered by the server modules
+      # themselves via server.backup; only host-specific data is listed here.
       paths = [
         "/data" # Shared data & paperless inbox
-        "/var/backup/vaultwarden" # Atomic SQLite snapshot + RSA key (dumped at 03:30)
-        "/var/lib/immich" # Immich original photos & videos
-        "/var/lib/paperless/media" # Paperless archived PDFs & originals
-        "/var/lib/paperless/export" # Portable Paperless checksummed document exports
-        "/var/lib/private/AdGuardHome/AdGuardHome.yaml"
-        "/var/lib/private/ntfy-sh"
-        "/var/lib/private/beszel-hub/id_ed25519" # Beszel Hub agent SSH key
-        "/arr_data/backups" # Arr stack backups (when server.arr.backup.enable = true)
       ];
       exclude = [
-        "/var/lib/immich/thumbs"
-        "/var/lib/immich/encoded-video"
-        "/var/lib/immich/backups"
         "**/db.sqlite3-wal"
         "**/db.sqlite3-shm"
       ];

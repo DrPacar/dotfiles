@@ -8,33 +8,9 @@
   cfg = config.server;
   uCfg = cfg.uptime-kuma;
   uk = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkResourceServiceConfig mkWatchdogUnit;
+  inherit (import ../_lib.nix) mkHardenedServiceConfig mkResourceServiceConfig;
 
   syncConfigFile = pkgs.writeText "uptime-kuma-sync-config.json" (builtins.toJSON uk.syncConfig);
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "uptime-kuma-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      uk.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString uCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = uk.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "uptime-kuma-watchdog";
-    description = "Health check and auto-recovery for Uptime Kuma";
-    timerDescription = "Timer for Uptime Kuma health check";
-    script = watchdogScript;
-    interval = uCfg.watchdog.interval;
-  };
 in {
   config = mkIf (cfg.enable && uCfg.enable) {
     sops.secrets.ntfy_publish_token = mkIf (uCfg.notifications.ntfy.enable && (cfg.notify.enable or false) && (cfg.notify.auth.enable or false) && (cfg.notify.auth.manageSecret or true)) {
@@ -55,7 +31,14 @@ in {
 
     systemd.services = lib.mkMerge [
       {
-        uptime-kuma.serviceConfig = mkResourceServiceConfig lib uCfg.resources;
+        uptime-kuma.serviceConfig = lib.mkMerge [
+          (mkResourceServiceConfig lib uCfg.resources)
+          {
+            # "started" only after exec(), i.e. once the DynamicUser StateDirectory
+            # exists; the sandboxed sync (ordered after) needs it for ReadWritePaths.
+            Type = lib.mkForce "exec";
+          }
+        ];
       }
       (mkIf uCfg.sync.enable {
         uptime-kuma-sync = {
@@ -65,19 +48,29 @@ in {
           wantedBy = ["multi-user.target"];
           restartTriggers = [syncConfigFile ./scripts/sync.py];
 
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = "${pkgs.python3}/bin/python3 ${./scripts/sync.py} --db ${uk.dbPath} --config ${syncConfigFile}";
-          };
+          serviceConfig =
+            {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.python3}/bin/python3 ${./scripts/sync.py} --db ${uk.dbPath} --config ${syncConfigFile}";
+            }
+            // mkHardenedServiceConfig {
+              inherit lib;
+              network = false;
+              # Root edits the DynamicUser-owned SQLite DB, then try-restarts the service
+              writablePaths = ["/var/lib/private/uptime-kuma"];
+              capabilities = ["CAP_CHOWN" "CAP_DAC_OVERRIDE" "CAP_DAC_READ_SEARCH" "CAP_FOWNER"];
+            };
         };
-      })
-      (mkIf uCfg.watchdog.enable {
-        uptime-kuma-watchdog = watchdogUnit.service;
       })
     ];
 
-    systemd.timers.uptime-kuma-watchdog = mkIf uCfg.watchdog.enable watchdogUnit.timer;
+    server.backup.sqlite = [
+      {
+        path = "/var/lib/private/uptime-kuma/kuma.db";
+        destName = "uptime-kuma.sqlite3";
+      }
+    ];
 
     server.services.uptime-kuma = {
       name = "Uptime Kuma";
@@ -98,6 +91,19 @@ in {
         order = 130;
         label = "uptime-kuma check";
         command = ["uptime-kuma-ctl" "check"];
+      };
+      health = {
+        units = lib.optional uCfg.watchdog.enable "uptime-kuma.service";
+        notifyUnits = lib.optional uCfg.sync.enable "uptime-kuma-sync.service";
+        inherit (uCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = uk.notifyBin;
+        probes = [
+          {
+            name = "Web API";
+            url = "http://127.0.0.1:${toString uCfg.port}/api/entry-page";
+            expectBody = "\"type\"";
+          }
+        ];
       };
     };
   };

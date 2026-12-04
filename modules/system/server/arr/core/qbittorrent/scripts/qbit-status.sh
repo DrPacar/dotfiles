@@ -26,7 +26,7 @@ set -euo pipefail
 
 QBIT_UNIT="qbittorrent.service"
 PROXY_UNIT="qbittorrent-webui-proxy.service"
-WATCHDOG_TIMER="qbittorrent-watchdog.timer"
+SUPERVISOR_KEY="qbittorrent"
 CLEANER_TIMER="arr-stalled-cleaner.timer"
 
 # Privilege helper (only needed if PASS_FILE is not directly readable)
@@ -134,11 +134,15 @@ do_selftest() {
 		fi
 	fi
 
-	if systemctl is-active --quiet "$WATCHDOG_TIMER" 2>/dev/null; then
-		run_check "Watchdog timer $WATCHDOG_TIMER is active" 0
-	else
-		run_check "Watchdog timer $WATCHDOG_TIMER is active" 1 "inactive"
-	fi
+	SUP_STATE="$(server-supervisor state "$SUPERVISOR_KEY" 2>/dev/null || echo unavailable)"
+	case "$SUP_STATE" in
+	healthy | starting | unknown)
+		run_check "Supervisor state for ${SUPERVISOR_KEY}: ${SUP_STATE}" 0
+		;;
+	*)
+		run_check "Supervisor state for ${SUPERVISOR_KEY}: ${SUP_STATE}" 1 "$SUP_STATE"
+		;;
+	esac
 
 	# Check 2: WebUI HTTP reachability & API login
 	local HTTP_CODE
@@ -233,7 +237,7 @@ do_status() {
 	for svc_label_pair in \
 		"qBittorrent Service:${QBIT_UNIT}" \
 		"WebUI Host Proxy:${PROXY_UNIT}" \
-		"Watchdog Timer:${WATCHDOG_TIMER}" \
+		"Supervisor Timer:server-supervisor.timer" \
 		"Stalled Cleaner Timer:${CLEANER_TIMER}"; do
 		local label="${svc_label_pair%%:*}"
 		local svc="${svc_label_pair#*:}"

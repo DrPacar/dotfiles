@@ -223,6 +223,12 @@ in {
       description = "Declarative custom DNS rewrites supporting both uniform answers and LAN/Tailscale split-horizon answers.";
     };
 
+    openFirewall = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Open DNS port 53 (TCP/UDP) via server.firewall (interface/source scoping applies).";
+    };
+
     cli = {
       enable = mkEnableOption "the 'adguard' diagnostic and self-test CLI" // {default = true;};
     };
@@ -230,12 +236,11 @@ in {
     watchdog = mkWatchdogOptions {
       inherit lib;
       serviceName = "AdGuard Home WebUI and live DNS resolution";
-      interval = "2m";
       extraOptions = {
         testDomain = mkOption {
           type = types.str;
           default = "cloudflare.com";
-          description = "Public domain resolved via 127.0.0.1:53 by watchdog and 'adguard check'.";
+          description = "Public domain resolved via 127.0.0.1:53 by 'adguard check' to verify upstream resolution (the supervisor probes a locally answered name instead).";
         };
       };
     };

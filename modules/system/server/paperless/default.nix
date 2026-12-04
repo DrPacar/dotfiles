@@ -8,31 +8,6 @@
   cfg = config.server;
   pCfg = cfg.paperless;
   pl = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkWatchdogUnit;
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "paperless-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      pl.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString pCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = pl.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "paperless-watchdog";
-    description = "Health check and auto-recovery for Paperless-ngx";
-    timerDescription = "Timer for Paperless-ngx health check";
-    script = watchdogScript;
-    interval = pCfg.watchdog.interval;
-  };
 in {
   config = mkIf (cfg.enable && pCfg.enable) {
     nixpkgs.overlays = [
@@ -248,12 +223,12 @@ in {
           RestartSec = "10s";
         };
       })
-      (mkIf pCfg.watchdog.enable {
-        paperless-watchdog = watchdogUnit.service;
-      })
     ];
 
-    systemd.timers.paperless-watchdog = mkIf pCfg.watchdog.enable watchdogUnit.timer;
+    server.backup = {
+      paths = [(toString pCfg.mediaDir)] ++ lib.optional pCfg.exporter.enable (toString pCfg.exporter.directory);
+      postgresql = pl.usePostgres;
+    };
 
     server.services.paperless = {
       name = "Paperless-ngx";
@@ -283,6 +258,46 @@ in {
         order = 90;
         label = "paperless check";
         command = ["paperless-ctl" "check"];
+      };
+      health = {
+        units = lib.optionals pCfg.watchdog.enable (
+          [
+            "paperless-web.service"
+            "paperless-scheduler.service"
+            "paperless-task-queue.service"
+            "paperless-consumer.service"
+            "redis-paperless.service"
+          ]
+          ++ lib.optionals pCfg.officeSupport.enable ["tika.service" "gotenberg.service"]
+        );
+        notifyUnits = lib.optional pCfg.exporter.enable "paperless-exporter.service";
+        dependsOn = lib.optional (pl.usePostgres && (cfg.postgresql.enable or false)) "postgresql";
+        inherit (pCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = pl.notifyBin;
+        probes =
+          [
+            {
+              name = "Web UI";
+              url = "${pl.commonEnv.PAPERLESS_LOCAL_URL}/";
+              followRedirects = false;
+              expectStatus = [200 302];
+              unit = "paperless-web.service";
+            }
+          ]
+          ++ lib.optionals pCfg.officeSupport.enable [
+            {
+              name = "Apache Tika";
+              url = "http://127.0.0.1:${toString pCfg.officeSupport.tikaPort}/tika";
+              expectStatus = [200];
+              unit = "tika.service";
+            }
+            {
+              name = "Gotenberg";
+              url = "http://127.0.0.1:${toString pCfg.officeSupport.gotenbergPort}/health";
+              expectStatus = [200];
+              unit = "gotenberg.service";
+            }
+          ];
       };
     };
   };

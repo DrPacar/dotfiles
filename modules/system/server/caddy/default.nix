@@ -8,7 +8,8 @@
   cfg = config.server;
   cCfg = cfg.caddy;
   cd = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkResourceServiceConfig mkWatchdogUnit;
+  inherit (import ../_lib.nix) mkResourceServiceConfig;
+  dashboardEnabled = cfg.dashboard.enable or false;
 
   plainSubdomainDomains =
     [
@@ -147,30 +148,6 @@
     label = "caddy check";
     command = ["caddy-ctl" "check"];
   };
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "caddy-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      cd.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString cCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = cd.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "caddy-watchdog";
-    description = "Health check and auto-recovery for Caddy";
-    timerDescription = "Timer for Caddy health check";
-    script = watchdogScript;
-    interval = cCfg.watchdog.interval;
-  };
 in {
   config = mkIf (cfg.enable && cCfg.enable) {
     assertions = [
@@ -184,10 +161,11 @@ in {
       }
     ];
 
-    networking.firewall.allowedTCPPorts = mkIf cCfg.openFirewall [
-      cCfg.httpPort
-      443
-    ];
+    server.firewall.rules.caddy = mkIf cCfg.openFirewall {
+      tcp = [cCfg.httpPort 443];
+      # HTTP/3 runs over QUIC
+      udp = lib.optional (builtins.elem "h3" cCfg.protocols) 443;
+    };
 
     # ACME automated wildcard certificate generation via DNS-01 API
     security.acme = mkIf (cd.customDomain != null) {
@@ -250,20 +228,47 @@ in {
           wants =
             (lib.optional cd.tsEnabled "tailscaled.service")
             ++ map (d: "acme-${d}.service") cd.acmeDomains;
-          serviceConfig =
+          # mkResourceServiceConfig returns mkIf; merge instead of `//` (which would
+          # silently attach the attribute to the mkIf wrapper and drop it)
+          serviceConfig = lib.mkMerge [
             (mkResourceServiceConfig lib cCfg.resources)
-            // lib.optionalAttrs cCfg.resources.enable {
+            (mkIf cCfg.resources.enable {
               LimitNOFILE = cCfg.resources.limitNoFile;
-            };
+            })
+          ];
         };
       }
-      (mkIf cCfg.watchdog.enable {
-        caddy-watchdog = watchdogUnit.service;
-      })
     ];
 
-    systemd.timers.caddy-watchdog = mkIf cCfg.watchdog.enable watchdogUnit.timer;
-
     server.checks.caddy = caddyCheck;
+
+    # Liveness supervision: Admin API plus the local listener answering the
+    # dashboard vhost (200 with dashboard, Caddy's own 404 responder without).
+    server.services.caddy = {
+      name = "Caddy";
+      port = cCfg.httpPort;
+      health = {
+        units = lib.optional cCfg.watchdog.enable "caddy.service";
+        inherit (cCfg.watchdog) failureThreshold startGraceSec;
+        notifyUnits = map (d: "acme-${d}.service") cd.acmeDomains;
+        notifyBin = cd.notifyBin;
+        probes = [
+          {
+            name = "Admin API";
+            url = "http://127.0.0.1:2019/config/";
+            expectStatus = [200];
+          }
+          {
+            name = "HTTP listener";
+            url = "http://127.0.0.1${cd.portSuffix}/";
+            followRedirects = false;
+            expectStatus =
+              if dashboardEnabled
+              then [200]
+              else [404];
+          }
+        ];
+      };
+    };
   };
 }

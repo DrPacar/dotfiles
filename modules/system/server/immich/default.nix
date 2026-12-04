@@ -5,35 +5,10 @@
   ...
 }: let
   inherit (lib) mkIf optionals;
+  inherit (import ../_lib.nix) mkHardenedServiceConfig;
   cfg = config.server;
   iCfg = cfg.immich;
   im = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkWatchdogUnit;
-
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "immich-watchdog";
-    description = "Health check and auto-recovery for Immich";
-    timerDescription = "Timer for Immich health check";
-    script = watchdogScript;
-    interval = iCfg.watchdog.interval;
-  };
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "immich-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      im.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString iCfg.watchdog.failureThreshold;
-        NOTIFY_BIN = im.notifyBin;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
 
   bootstrapScript = pkgs.writeShellApplication {
     name = "immich-bootstrap";
@@ -227,30 +202,39 @@ in {
           MemoryMax = "2560M";
         };
       })
-      (mkIf iCfg.watchdog.enable {
-        immich-watchdog = watchdogUnit.service;
-      })
       (mkIf iCfg.admin.enable {
         immich-bootstrap = {
           description = "Provision initial Immich admin user if uninitialized";
           after = ["immich-server.service"];
           wants = ["immich-server.service"];
           wantedBy = ["multi-user.target"];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            LoadCredential =
-              ["admin_password:${toString iCfg.admin.passwordFile}"]
-              ++ optionals (iCfg.admin.emailFile != null) ["admin_email:${toString iCfg.admin.emailFile}"];
-            ExecStart = "${bootstrapScript}/bin/immich-bootstrap";
-          };
+          serviceConfig =
+            {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              DynamicUser = true;
+              LoadCredential =
+                ["admin_password:${toString iCfg.admin.passwordFile}"]
+                ++ optionals (iCfg.admin.emailFile != null) ["admin_email:${toString iCfg.admin.emailFile}"];
+              ExecStart = "${bootstrapScript}/bin/immich-bootstrap";
+            }
+            // mkHardenedServiceConfig {
+              inherit lib;
+              capabilities = [];
+            };
         };
       })
     ];
 
-    systemd.timers.immich-watchdog = mkIf iCfg.watchdog.enable watchdogUnit.timer;
-
     server.storagePaths = [(toString iCfg.mediaLocation)];
+
+    server.backup = let
+      media = toString iCfg.mediaLocation;
+    in {
+      paths = [media];
+      exclude = map (d: "${media}/${d}") ["thumbs" "encoded-video" "backups"];
+      postgresql = config.services.immich.database.enable or false;
+    };
 
     server.services.immich = {
       name = "Immich";
@@ -280,6 +264,33 @@ in {
         order = 100;
         label = "immich check";
         command = ["immich-ctl" "check"];
+      };
+      health = {
+        units = lib.optionals iCfg.watchdog.enable (
+          ["immich-server.service" "redis-immich.service"]
+          ++ optionals iCfg.machineLearning.enable ["immich-machine-learning.service"]
+        );
+        notifyUnits = optionals iCfg.admin.enable ["immich-bootstrap.service"];
+        dependsOn = optionals (config.services.immich.database.enable or false && cfg.postgresql.enable or false) ["postgresql"];
+        inherit (iCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = im.notifyBin;
+        probes =
+          [
+            {
+              name = "Server API";
+              url = "${im.commonEnv.IMMICH_LOCAL_URL}/api/server/ping";
+              expectBody = "pong";
+              unit = "immich-server.service";
+            }
+          ]
+          ++ optionals iCfg.machineLearning.enable [
+            {
+              name = "Machine learning";
+              url = "${im.mlUrl}/ping";
+              expectBody = "pong";
+              unit = "immich-machine-learning.service";
+            }
+          ];
       };
     };
   };

@@ -117,7 +117,7 @@ vhosts)
 	grep -E '^(https?://|	reverse_proxy )' /etc/caddy/caddy_config || true
 	;;
 logs)
-	journalctl -u caddy.service -u caddy-watchdog.service -n "${1:-60}" --no-pager
+	journalctl -n "${1:-60}" --no-pager _SYSTEMD_UNIT=caddy.service + UNIT=caddy.service + SERVER_SERVICE=caddy
 	;;
 help | -h | --help)
 	cat <<'EOF'
@@ -128,7 +128,7 @@ Commands:
   check         Verify Caddy service, Admin API, dashboard HTTP response, Caddyfile, and ACME expiry
   certs         Show ACME wildcard certificate expiration dates and issuers (sudo)
   vhosts        List configured virtual host blocks and upstream reverse proxies
-  logs [n]      Show last [n] journal lines (default 60) for caddy and watchdog
+  logs [n]      Show last [n] journal lines (default 60) for caddy and its supervisor
 EOF
 	;;
 *)

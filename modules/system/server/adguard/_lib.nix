@@ -72,6 +72,7 @@ in {
     systemVpnIface
     systemVpnBypassActive
     systemVpnBypassGroup
+    notifyBin
     commonEnv
     ;
 }

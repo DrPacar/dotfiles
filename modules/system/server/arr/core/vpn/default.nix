@@ -154,6 +154,18 @@ in {
           RuntimeDirectory = "arr-vpn";
           RuntimeDirectoryPreserve = "yes";
           ExecStart = "${watchdogScript}/bin/arr-vpn-watchdog";
+          # Needs setns/iptables inside the VPN namespace: no namespace or
+          # capability restrictions, only filesystem/kernel surface reduction.
+          NoNewPrivileges = true;
+          ProtectHome = true;
+          ProtectKernelModules = true;
+          ProtectKernelLogs = true;
+          ProtectClock = true;
+          ProtectHostname = true;
+          RestrictRealtime = true;
+          RestrictSUIDSGID = true;
+          LockPersonality = true;
+          SystemCallArchitectures = "native";
         };
       };
     };

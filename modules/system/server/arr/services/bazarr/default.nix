@@ -7,6 +7,7 @@
   inherit (lib) mkIf;
   cfg = config.server.arr;
   inherit (import ../../_lib.nix) secretRef;
+  inherit (import ../../../_lib.nix) mkHardenedServiceConfig;
 
   bazarrUser = "bazarr";
 
@@ -108,10 +109,19 @@ in {
         wants = ["jellyfin.service"];
         before = ["bazarr.service"];
         wantedBy = ["bazarr.service"];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = resolveJellyfinLibs;
-        };
+        serviceConfig =
+          {
+            Type = "oneshot";
+            ExecStart = resolveJellyfinLibs;
+            # systemd provides the env-file directory, so the sandbox needs no
+            # writable /run; it persists for bazarr's EnvironmentFile=.
+            RuntimeDirectory = "bazarr-sync";
+            RuntimeDirectoryPreserve = "yes";
+          }
+          // mkHardenedServiceConfig {
+            inherit lib;
+            capabilities = ["CAP_CHOWN" "CAP_DAC_READ_SEARCH"];
+          };
       };
 
       bazarr = {

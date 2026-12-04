@@ -8,31 +8,6 @@
   cfg = config.server;
   vwCfg = cfg.vaultwarden;
   vw = import ./_lib.nix {inherit config lib pkgs;};
-  inherit (import ../_lib.nix) mkWatchdogUnit;
-
-  watchdogScript = pkgs.writeShellApplication {
-    name = "vaultwarden-watchdog";
-    runtimeInputs = with pkgs; [
-      systemd
-      curl
-      coreutils
-    ];
-    runtimeEnv =
-      vw.commonEnv
-      // {
-        FAILURE_THRESHOLD = toString vwCfg.watchdog.failureThreshold;
-      };
-    text = builtins.readFile ./scripts/watchdog.sh;
-  };
-
-  watchdogUnit = mkWatchdogUnit {
-    inherit lib;
-    name = "vaultwarden-watchdog";
-    description = "Health check and auto-recovery for Vaultwarden";
-    timerDescription = "Timer for Vaultwarden /alive health check";
-    script = watchdogScript;
-    interval = vwCfg.watchdog.interval;
-  };
 in {
   config = mkIf (cfg.enable && vwCfg.enable) {
     assertions = [
@@ -79,17 +54,15 @@ in {
           StartLimitIntervalSec = mkForce 0;
         };
       };
-
-      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable watchdogUnit.service;
     };
 
     systemd.timers = {
       backup-vaultwarden = mkIf vwCfg.backup.enable {
         timerConfig.OnCalendar = vwCfg.backup.calendar;
       };
-
-      vaultwarden-watchdog = mkIf vwCfg.watchdog.enable watchdogUnit.timer;
     };
+
+    server.backup.paths = lib.optional vwCfg.backup.enable vwCfg.backup.dir;
 
     server.services.vaultwarden = {
       name = "Vaultwarden";
@@ -120,6 +93,12 @@ in {
         label = "vaultwarden check";
         command = ["vaultwarden-ctl" "check"];
         needsRoot = true;
+      };
+      health = {
+        units = lib.optional vwCfg.watchdog.enable "vaultwarden.service";
+        notifyUnits = lib.optional vwCfg.backup.enable "backup-vaultwarden.service";
+        inherit (vwCfg.watchdog) failureThreshold startGraceSec;
+        notifyBin = vw.notifyBin;
       };
     };
   };

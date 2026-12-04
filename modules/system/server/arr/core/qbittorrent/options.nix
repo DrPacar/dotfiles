@@ -175,19 +175,13 @@ in {
       enable = mkOption {
         type = types.bool;
         default = true;
-        description = "Enable automated host-side watchdog that monitors qBittorrent WebUI responsiveness and revives failed units.";
-      };
-
-      interval = mkOption {
-        type = types.str;
-        default = "2m";
-        description = "Interval between qBittorrent watchdog checks (systemd timer syntax).";
+        description = "Supervise qBittorrent (and its WebUI proxy) via server-supervisor: WebUI liveness probe, probe-triggered restarts and failed-unit revival.";
       };
 
       failureThreshold = mkOption {
         type = types.ints.positive;
         default = 3;
-        description = "Consecutive WebUI probe failures before restarting qbittorrent.service.";
+        description = "Consecutive failed WebUI probes before restarting qbittorrent.service.";
       };
     };
 
@@ -208,7 +202,7 @@ in {
           '''
         '';
         description = ''
-          Custom notification handler invoked for qBittorrent watchdog and stalled-cleaner events.
+          Custom notification handler invoked for qBittorrent supervision and stalled-cleaner events.
           Receives the formatted message string as $1 and an optional severity/ntfy tag as $2.
           Accepts either a shell snippet string or an executable package/derivation.
           When null and server.notify.enable is true, defaults to sending alerts via server.notify.

@@ -34,7 +34,7 @@ in {
     alertTopic = mkOption {
       type = types.str;
       default = "alerts";
-      description = "Dedicated topic for infrastructure, watchdog, backup, and service health alerts.";
+      description = "Dedicated topic for infrastructure, supervisor, backup, and service health alerts.";
     };
 
     cacheDuration = mkOption {
@@ -92,7 +92,7 @@ in {
       publishTokenFile = mkOption {
         type = types.nullOr types.path;
         default = config.sops.secrets.ntfy_publish_token.path or null;
-        description = "Path to the file containing the write-only Bearer token used by local services and watchdogs.";
+        description = "Path to the file containing the write-only Bearer token used by local services and the server supervisor.";
       };
 
       tokenGroup = mkOption {

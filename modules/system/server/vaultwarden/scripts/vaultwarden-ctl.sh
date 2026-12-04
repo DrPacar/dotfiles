@@ -16,7 +16,7 @@ INVITATIONS_ALLOWED="${INVITATIONS_ALLOWED:-false}"
 UNIT="vaultwarden.service"
 BACKUP_UNIT="backup-vaultwarden.service"
 BACKUP_TIMER="backup-vaultwarden.timer"
-WATCHDOG_TIMER="vaultwarden-watchdog.timer"
+SUPERVISOR_KEY="vaultwarden"
 
 if [ -t 1 ]; then
 	BOLD=$'\033[1m'
@@ -60,7 +60,7 @@ status)
 	else
 		MEM_HUMAN="n/a"
 	fi
-	WD_STATE=$(systemctl is-active "$WATCHDOG_TIMER" 2>/dev/null || echo "disabled")
+	SUP_STATE=$(server-supervisor state "$SUPERVISOR_KEY" 2>/dev/null || echo "unavailable")
 
 	ALIVE_CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 -m 4 "${LOCAL_URL}/alive" || echo "000")
 	if [ "$ALIVE_CODE" = "200" ]; then
@@ -73,7 +73,7 @@ status)
 	echo -e "  Endpoint:         ${ALIVE_STR}"
 	echo -e "  Public URL:       ${VAULT_URL}"
 	echo -e "  Signups/Invites:  signups=${SIGNUPS_ALLOWED}, invitations=${INVITATIONS_ALLOWED}"
-	echo -e "  Watchdog Timer:   ${WD_STATE}"
+	echo -e "  Supervisor:       ${SUP_STATE}"
 	echo -e "  State Directory:  ${DATA_DIR}"
 
 	if [ -r "${DATA_DIR}/db.sqlite3" ]; then
