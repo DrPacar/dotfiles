@@ -250,7 +250,8 @@ in {
       health = {
         units = lib.optional cCfg.watchdog.enable "caddy.service";
         inherit (cCfg.watchdog) failureThreshold startGraceSec;
-        notifyUnits = map (d: "acme-${d}.service") cd.acmeDomains;
+        # Renewals run in acme-order-renew-<cert>; acme-<cert> covers initial issuance
+        notifyUnits = lib.concatMap (d: ["acme-${d}.service" "acme-order-renew-${d}.service"]) cd.acmeDomains;
         notifyBin = cd.notifyBin;
         probes = [
           {

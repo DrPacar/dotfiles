@@ -99,6 +99,8 @@ in {
       };
       health = {
         units = lib.optional pCfg.watchdog.enable "postgresql.service";
+        # Creates the databases/roles the stack depends on
+        notifyUnits = ["postgresql-setup.service"];
         inherit (pCfg.watchdog) failureThreshold startGraceSec;
         notifyBin = pg.notifyBin;
         # pg_isready needs no credentials and reports "rejecting connections"
