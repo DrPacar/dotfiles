@@ -1,7 +1,7 @@
 keys:
   - &lighthouse age10prhv52mfvww59k39pus4kg32p483d0tc5dra9uwmc6un726deeqxufltw
   - &raindrop age1wky882jhc8ufek7ukrysznqg3fpadf22lzkgmq67le9d9t25sc2qd524lp
-  - &haven age10prhv52mfvww59k39pus4kg32p483d0tc5dra9uwmc6un726deeqxufltw
+  - &haven age1js5azk4245uk69r0p7sa0ljq5ylp76mdmn00w7srmznqn5ncuulsq94wzt
 
 creation_rules:
   - path_regex: secrets/common/.*\.yaml$
