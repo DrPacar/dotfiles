@@ -4,8 +4,8 @@
 in {
   displays = {
     drmDevices = [
-      "/dev/dri/by-path/pci-0000:03:00.0-card" # AMD Radeon RX 6600 (Primary)
-      "/dev/dri/by-path/pci-0000:00:02.0-card" # Intel UHD 770 (Fallback)
+      "0000:03:00.0" # AMD Radeon RX 6600 (Primary)
+      "0000:00:02.0" # Intel UHD 770 (Fallback)
     ];
 
     monitors = [

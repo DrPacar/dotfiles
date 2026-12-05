@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   ...
@@ -53,6 +54,7 @@
       };
     };
   };
+  drmDevices = config.displays.drmDevices;
 in {
   options.displays = {
     monitors = mkOption {
@@ -68,9 +70,15 @@ in {
     };
 
     drmDevices = mkOption {
-      type = types.listOf types.str;
+      type = types.listOf (types.strMatching "[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\\.[0-9a-f]");
       default = [];
-      description = "Ordered DRM device paths passed via AQ_DRM_DEVICES (empty leaves automatic detection).";
+      example = ["0000:03:00.0" "0000:00:02.0"];
+      description = ''
+        Ordered PCI addresses of the GPUs Hyprland should use (first = primary).
+        Each gets a colon-free udev symlink /dev/dri/aq-gpu<N>, because
+        AQ_DRM_DEVICES is colon-separated and cannot hold by-path names.
+        Empty leaves automatic detection.
+      '';
     };
   };
 
@@ -101,6 +109,12 @@ in {
       noto-fonts
       noto-fonts-color-emoji
     ];
+
+    services.udev.extraRules =
+      lib.concatImapStrings (i: pci: ''
+        SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ENV{ID_PATH}=="pci-${pci}", SYMLINK+="dri/aq-gpu${toString (i - 1)}"
+      '')
+      drmDevices;
 
     security.polkit.enable = true;
     services.gnome.gnome-keyring.enable = true;
