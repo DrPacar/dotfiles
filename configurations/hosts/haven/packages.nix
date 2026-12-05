@@ -22,6 +22,9 @@
     "server"
   ];
 
+  # sops identity: post-quantum age key sealed by haven's TPM (see modules/system/sops/host-key.nix)
+  sopsHostKey.enable = true;
+
   # Central Server Infrastructure & Services
   server = {
     enable = true;
