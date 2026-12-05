@@ -36,7 +36,7 @@ in {
       workspace_rule = workspaces;
 
       env = map (pair: {_args = pair;}) (
-        lib.optional (drmDevices != []) ["AQ_DRM_DEVICES" (lib.concatStringsSep ":" drmDevices)]
+        lib.optional (drmDevices != []) ["AQ_DRM_DEVICES" (lib.concatStringsSep ":" (lib.imap0 (i: _: "/dev/dri/aq-gpu${toString i}") drmDevices))]
         ++ [
           ["XDG_CURRENT_DESKTOP" "Hyprland"]
           ["XDG_SESSION_TYPE" "wayland"]
