@@ -18,8 +18,8 @@
       map (name: dir + "/${name}") yamlNames
     else [];
 
-  commonFiles = listYamlFiles ../../../secrets/common;
-  hostFiles = listYamlFiles ../../../secrets/hosts/${hostName};
+  commonFiles = listYamlFiles ../../secrets/common;
+  hostFiles = listYamlFiles ../../secrets/hosts/${hostName};
 
   extractKeys = file: let
     content = builtins.readFile file;
@@ -52,8 +52,7 @@ in {
 
   sops = {
     defaultSopsFormat = "yaml";
-    # Hosts with sopsHostKey.enable replace this with their TPM-sealed key
-    age.keyFile = lib.mkDefault "/home/luka/.config/sops/age/keys.txt";
+    age.keyFile = "/home/luka/.config/sops/age/keys.txt";
 
     secrets = allSecrets;
   };
