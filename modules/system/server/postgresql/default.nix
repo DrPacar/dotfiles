@@ -60,6 +60,7 @@ in {
           autovacuum_analyze_scale_factor = pCfg.autovacuum.analyzeScaleFactor;
 
           log_min_duration_statement = pCfg.logging.logMinDurationStatement;
+          log_parameter_max_length = pCfg.logging.logParameterMaxLength;
         }
         pCfg.extraSettings
       ];

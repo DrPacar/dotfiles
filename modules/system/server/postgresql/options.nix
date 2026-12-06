@@ -164,6 +164,12 @@ in {
         default = 1000;
         description = "Log SQL statements running longer than this duration in milliseconds (-1 disables slow-query logging).";
       };
+
+      logParameterMaxLength = mkOption {
+        type = types.int;
+        default = 0;
+        description = "Maximum bytes of each bind parameter value logged with a statement (0 omits values, -1 logs them in full). Keeps row data out of the journal and bulk inserts from flooding it.";
+      };
     };
 
     resources = mkResourceOptions {
