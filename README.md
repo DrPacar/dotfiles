@@ -16,8 +16,6 @@
 | **raindrop** | Laptop · Intel | Hyprland on the go | unstable |
 | **haven** | Lenovo ThinkCentre M720q · i3-8100T | Headless home server | 26.11 stable |
 
-haven runs about 25 services: media (Jellyfin and the *arr stack behind a VPN), photos (Immich), documents (Paperless-ngx), passwords (Vaultwarden), DNS (AdGuard Home), file shares (Samba) and monitoring (Uptime Kuma, Beszel, ntfy alerts).
-
 ## 📁 Layout
 
 ```text
