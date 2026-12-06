@@ -156,4 +156,15 @@ jobs:
       - name: Check KVM
         run: test -w /dev/kvm && echo "KVM available"
       - name: Run end-to-end VM test
-        run: nix build -L --no-link .#checks.x86_64-linux.server-vm
+        run: nix build -L --no-link .#checks.x86_64-linux.server-vm 2>&1 | tee vm-test.log
+      - name: Summarise VM test failure
+        if: failure()
+        run: |
+          {
+            echo "### VM test failure"
+            echo
+            echo '```'
+            grep -E 'subtest|finished:|Traceback|Error|error|Timeout|timed out|failed|Failed|assert|ALERT' vm-test.log \
+              | grep -vE 'tailscaled|bootstrapDNS' | tail -n 120
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
