@@ -1,5 +1,5 @@
 {
-  description = "Pacar's dotfiles";
+  description = "NixOS and Home Manager configuration for lighthouse, raindrop and haven";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
