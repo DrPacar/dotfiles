@@ -30,6 +30,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: drpacar-dotfiles
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # Only trusted runs on main fill the cache; pull requests just read from it
+          skipPush: ${{ github.event_name == 'pull_request' }}
       - name: Run pre-commit hooks (treefmt, nil, statix, deadnix, shellcheck, markdownlint)
         run: nix build -L --no-link .#checks.x86_64-linux.pre-commit .#checks.x86_64-linux.treefmt
       - name: Evaluate all flake outputs
@@ -92,6 +98,12 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: drpacar-dotfiles
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # Only trusted runs on main fill the cache; pull requests just read from it
+          skipPush: ${{ github.event_name == 'pull_request' }}
       - name: Build system closure
         env:
           HOST: ${{ matrix.host }}
@@ -135,6 +147,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: drpacar-dotfiles
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # Only trusted runs on main fill the cache; pull requests just read from it
+          skipPush: ${{ github.event_name == 'pull_request' }}
       - name: Check KVM
         run: test -w /dev/kvm && echo "KVM available"
       - name: Run end-to-end VM test
