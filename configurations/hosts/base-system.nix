@@ -6,8 +6,14 @@
   nix.settings = {
     experimental-features = ["nix-command" "flakes"];
     trusted-users = ["root" "@wheel"];
-    extra-substituters = ["https://noctalia.cachix.org"];
-    extra-trusted-public-keys = ["noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="];
+    extra-substituters = [
+      "https://noctalia.cachix.org"
+      "https://drpacar-dotfiles.cachix.org" # built by CI from main
+    ];
+    extra-trusted-public-keys = [
+      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
+      "drpacar-dotfiles.cachix.org-1:ifPFC+xQl5zo3eXTJSzoiGRz/RDXhSykI9plFXHsG7o="
+    ];
     auto-optimise-store = true;
     warn-dirty = false;
   };
