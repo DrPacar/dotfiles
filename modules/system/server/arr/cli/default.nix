@@ -8,10 +8,10 @@
   cfg = config.server.arr;
 
   arrConfigJson = pkgs.writeText "arr-config.json" (builtins.toJSON {
-    domain = cfg.domain;
-    dataDir = cfg.dataDir;
-    tailscaleDomain = cfg.tailscaleDomain;
-    paths = cfg.paths;
+    inherit (cfg) domain;
+    inherit (cfg) dataDir;
+    inherit (cfg) tailscaleDomain;
+    inherit (cfg) paths;
     resources = {
       enable = cfg.resources.enable;
       cpuWeight = cfg.resources.cpuWeight;

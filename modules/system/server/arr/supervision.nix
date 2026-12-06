@@ -7,7 +7,7 @@
   lib,
   ...
 }: let
-  inherit (lib) mkIf mkMerge optional optionals;
+  inherit (lib) mkIf mkMerge optional;
   cfg = config.server.arr;
   notifyEnabled = config.server.notify.enable or false;
   arrNotifications = cfg.notifications.enable && notifyEnabled;

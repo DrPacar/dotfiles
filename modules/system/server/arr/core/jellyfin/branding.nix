@@ -11,11 +11,11 @@ in {
     nixflix.jellyfin.branding =
       {
         customCss = mkIf cfg.jellyfin.theme.enable cfg.jellyfin.theme.customCss;
-        loginDisclaimer = brand.loginDisclaimer;
-        splashscreenEnabled = brand.splashscreenEnabled;
+        inherit (brand) loginDisclaimer;
+        inherit (brand) splashscreenEnabled;
       }
       // optionalAttrs (brand.splashscreenLocation != null) {
-        splashscreenLocation = brand.splashscreenLocation;
+        inherit (brand) splashscreenLocation;
       };
   };
 }

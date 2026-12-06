@@ -58,7 +58,7 @@ in {
       name = "Prowlarr";
       port = cfg.prowlarr.port;
       subdomain = cfg.prowlarr.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

@@ -74,7 +74,7 @@ in {
       name = "Sonarr";
       port = cfg.sonarr.port;
       subdomain = cfg.sonarr.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

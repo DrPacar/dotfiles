@@ -58,7 +58,7 @@ in {
       name = "Radarr";
       port = cfg.radarr.port;
       subdomain = cfg.radarr.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

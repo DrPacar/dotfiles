@@ -28,12 +28,12 @@ in {
         policy = {
           isAdministrator = u.isAdmin;
           enableCollectionManagement = u.isAdmin;
-          enableContentDeletion = u.enableContentDeletion;
-          enableMediaPlayback = u.enableMediaPlayback;
-          enableAudioPlaybackTranscoding = u.enableAudioPlaybackTranscoding;
-          enableVideoPlaybackTranscoding = u.enableVideoPlaybackTranscoding;
-          enablePlaybackRemuxing = u.enablePlaybackRemuxing;
-          enableContentDownloading = u.enableContentDownloading;
+          inherit (u) enableContentDeletion;
+          inherit (u) enableMediaPlayback;
+          inherit (u) enableAudioPlaybackTranscoding;
+          inherit (u) enableVideoPlaybackTranscoding;
+          inherit (u) enablePlaybackRemuxing;
+          inherit (u) enableContentDownloading;
           enableAllFolders = true;
           enableAllDevices = true;
         };
@@ -41,16 +41,16 @@ in {
           if (u.passwordSecret != null)
           then (secretRef u.passwordSecret)
           else "";
-        mutable = u.mutable;
+        inherit (u) mutable;
         configuration = {
-          displayCollectionsView = u.displayCollectionsView;
+          inherit (u) displayCollectionsView;
           audioLanguagePreference = u.audioLanguage;
           playDefaultAudioTrack = false;
           subtitleLanguagePreference = u.subtitleLanguage;
-          subtitleMode = u.subtitleMode;
-          rememberAudioSelections = u.rememberAudioSelections;
-          rememberSubtitleSelections = u.rememberSubtitleSelections;
-          enableNextEpisodeAutoPlay = u.enableNextEpisodeAutoPlay;
+          inherit (u) subtitleMode;
+          inherit (u) rememberAudioSelections;
+          inherit (u) rememberSubtitleSelections;
+          inherit (u) enableNextEpisodeAutoPlay;
         };
       })
       cfg.jellyfin.users;

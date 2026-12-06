@@ -64,8 +64,8 @@ in {
   config = mkIf (cfg.enable && tsCfg.enable) {
     services.tailscale = {
       enable = true;
-      openFirewall = tsCfg.openFirewall;
-      disableTaildrop = tsCfg.disableTaildrop;
+      inherit (tsCfg) openFirewall;
+      inherit (tsCfg) disableTaildrop;
 
       # Explicitly not a subnet router or exit node (keeps IP forwarding disabled),
       # while keeping loose reverse-path filtering compatible with multi-homed VPN/LAN links.

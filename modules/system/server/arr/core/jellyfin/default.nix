@@ -96,7 +96,7 @@ in {
       name = "Jellyfin";
       port = cfg.jellyfin.port;
       subdomain = cfg.jellyfin.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

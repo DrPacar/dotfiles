@@ -1,4 +1,4 @@
-{...}: let
+_: let
   primaryMonitor = "desc:Acer Technologies XZ272U V";
   secondaryMonitor = "desc:Samsung Electric Company LS24AG32x";
 in {

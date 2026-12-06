@@ -152,7 +152,7 @@ in {
       port = cfg.seerr.port;
       subdomain = cfg.seerr.subdomain;
       aliases = ["jellyseerr"];
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

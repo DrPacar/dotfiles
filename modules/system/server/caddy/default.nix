@@ -252,7 +252,7 @@ in {
         inherit (cCfg.watchdog) failureThreshold startGraceSec;
         # Renewals run in acme-order-renew-<cert>; acme-<cert> covers initial issuance
         notifyUnits = lib.concatMap (d: ["acme-${d}.service" "acme-order-renew-${d}.service"]) cd.acmeDomains;
-        notifyBin = cd.notifyBin;
+        inherit (cd) notifyBin;
         probes = [
           {
             name = "Admin API";

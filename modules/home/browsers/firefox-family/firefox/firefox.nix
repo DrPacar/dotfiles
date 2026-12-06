@@ -1,9 +1,4 @@
-{
-  pkgs,
-  lib,
-  config,
-  ...
-}: let
+{config, ...}: let
   firefoxSettings = import ./_settings.nix;
   extensions = import ../_extensions.nix {};
   searchSettings = import ../_searches.nix;

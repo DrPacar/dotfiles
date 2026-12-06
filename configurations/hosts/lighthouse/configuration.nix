@@ -1,9 +1,4 @@
-{
-  config,
-  pkgs,
-  mod,
-  ...
-}: {
+{...}: {
   imports = [
     ./hardware-configuration.nix
     ./disk.nix

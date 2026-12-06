@@ -3,7 +3,7 @@
   getModulesRec = dir: let
     content = builtins.readDir dir;
     # ignore files starting with "_".
-    validEntries = lib.filterAttrs (name: type: !(lib.hasPrefix "_" name)) content;
+    validEntries = lib.filterAttrs (name: _type: !(lib.hasPrefix "_" name)) content;
   in
     lib.flatten (lib.mapAttrsToList (
         name: type: let

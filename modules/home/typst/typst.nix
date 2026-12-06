@@ -3,7 +3,7 @@
   lib,
   ...
 }: let
-  templateDirs = lib.filterAttrs (name: type: type == "directory") (builtins.readDir ./templates);
+  templateDirs = lib.filterAttrs (_name: type: type == "directory") (builtins.readDir ./templates);
 
   # Automatically generate local packages for each template directory in ./templates
   mkEntries = templateName: _: let

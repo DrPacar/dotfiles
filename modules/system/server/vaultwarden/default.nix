@@ -66,8 +66,8 @@ in {
 
     server.services.vaultwarden = {
       name = "Vaultwarden";
-      port = vwCfg.port;
-      subdomain = vwCfg.subdomain;
+      inherit (vwCfg) port;
+      inherit (vwCfg) subdomain;
       aliases = ["vaultwarden" "bitwarden"];
       proxy.enable = true;
       dashboard = {
@@ -98,7 +98,7 @@ in {
         units = lib.optional vwCfg.watchdog.enable "vaultwarden.service";
         notifyUnits = lib.optional vwCfg.backup.enable "backup-vaultwarden.service";
         inherit (vwCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = vw.notifyBin;
+        inherit (vw) notifyBin;
       };
     };
   };

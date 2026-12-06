@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  inherit (lib) elem filter hasPrefix mapAttrsToList mkIf unique;
+  inherit (lib) elem hasPrefix mapAttrsToList mkIf unique;
   cfg = config.networking.shares;
   shares = import ./_lib.nix {inherit config lib;};
 

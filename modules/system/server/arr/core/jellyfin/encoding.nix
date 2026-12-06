@@ -35,29 +35,29 @@ in {
       vaapiDevice = cfg.jellyfin.device;
       qsvDevice = cfg.jellyfin.device;
 
-      allowHevcEncoding = enc.allowHevcEncoding;
-      allowAv1Encoding = enc.allowAv1Encoding;
+      inherit (enc) allowHevcEncoding;
+      inherit (enc) allowAv1Encoding;
 
-      hardwareDecodingCodecs = enc.hardwareDecodingCodecs;
-      enableDecodingColorDepth10Hevc = enc.enableDecodingColorDepth10Hevc;
-      enableDecodingColorDepth10Vp9 = enc.enableDecodingColorDepth10Vp9;
+      inherit (enc) hardwareDecodingCodecs;
+      inherit (enc) enableDecodingColorDepth10Hevc;
+      inherit (enc) enableDecodingColorDepth10Vp9;
 
       enableIntelLowPowerH264HwEncoder = enc.enableLowPowerH264Encoder;
       enableIntelLowPowerHevcHwEncoder = enc.enableLowPowerHevcEncoder;
 
-      enableTonemapping = enc.enableTonemapping;
-      enableVppTonemapping = enc.enableVppTonemapping;
+      inherit (enc) enableTonemapping;
+      inherit (enc) enableVppTonemapping;
 
-      enableThrottling = enc.enableThrottling;
-      throttleDelaySeconds = enc.throttleDelaySeconds;
-      enableSegmentDeletion = enc.enableSegmentDeletion;
-      segmentKeepSeconds = enc.segmentKeepSeconds;
-      maxMuxingQueueSize = enc.maxMuxingQueueSize;
-      h264Crf = enc.h264Crf;
-      h265Crf = enc.h265Crf;
-      encoderPreset = enc.encoderPreset;
+      inherit (enc) enableThrottling;
+      inherit (enc) throttleDelaySeconds;
+      inherit (enc) enableSegmentDeletion;
+      inherit (enc) segmentKeepSeconds;
+      inherit (enc) maxMuxingQueueSize;
+      inherit (enc) h264Crf;
+      inherit (enc) h265Crf;
+      inherit (enc) encoderPreset;
 
-      encodingThreadCount = enc.encodingThreadCount;
+      inherit (enc) encodingThreadCount;
     };
   };
 }

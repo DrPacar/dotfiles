@@ -1,7 +1,7 @@
 {inputs, ...}: {
   imports = [inputs.treefmt-nix.flakeModule];
 
-  perSystem = {...}: {
+  perSystem = _: {
     treefmt.config = {
       projectRootFile = "flake.nix";
       programs = {

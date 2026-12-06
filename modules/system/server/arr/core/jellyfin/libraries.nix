@@ -9,13 +9,13 @@
 
   commonLibSettings = {
     enableRealtimeMonitor = cfg.jellyfin.realtimeMonitor;
-    saveLocalMetadata = libCfg.saveLocalMetadata;
-    enablePhotos = libCfg.enablePhotos;
-    enableLUFSScan = libCfg.enableLUFSScan;
-    enableChapterImageExtraction = libCfg.enableChapterImageExtraction;
-    extractChapterImagesDuringLibraryScan = libCfg.extractChapterImagesDuringLibraryScan;
-    enableTrickplayImageExtraction = libCfg.enableTrickplayImageExtraction;
-    extractTrickplayImagesDuringLibraryScan = libCfg.extractTrickplayImagesDuringLibraryScan;
+    inherit (libCfg) saveLocalMetadata;
+    inherit (libCfg) enablePhotos;
+    inherit (libCfg) enableLUFSScan;
+    inherit (libCfg) enableChapterImageExtraction;
+    inherit (libCfg) extractChapterImagesDuringLibraryScan;
+    inherit (libCfg) enableTrickplayImageExtraction;
+    inherit (libCfg) extractTrickplayImagesDuringLibraryScan;
   };
 in {
   config = mkIf (cfg.enable && cfg.jellyfin.enable) {

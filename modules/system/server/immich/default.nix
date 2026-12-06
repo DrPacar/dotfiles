@@ -67,8 +67,8 @@ in {
     services.immich = {
       enable = true;
       host = "127.0.0.1";
-      port = iCfg.port;
-      mediaLocation = iCfg.mediaLocation;
+      inherit (iCfg) port;
+      inherit (iCfg) mediaLocation;
 
       accelerationDevices = optionals im.hwAccelActive [
         iCfg.accelerationDevice
@@ -238,8 +238,8 @@ in {
 
     server.services.immich = {
       name = "Immich";
-      port = iCfg.port;
-      subdomain = iCfg.subdomain;
+      inherit (iCfg) port;
+      inherit (iCfg) subdomain;
       aliases = iCfg.aliases or ["photos"];
       proxy.enable = true;
       dashboard = {
@@ -273,7 +273,7 @@ in {
         notifyUnits = optionals iCfg.admin.enable ["immich-bootstrap.service"];
         dependsOn = optionals (config.services.immich.database.enable or false && cfg.postgresql.enable or false) ["postgresql"];
         inherit (iCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = im.notifyBin;
+        inherit (im) notifyBin;
         probes =
           [
             {

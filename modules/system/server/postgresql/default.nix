@@ -72,20 +72,20 @@ in {
         key = "postgresql";
         label = "PostgreSQL";
         type = "tcp";
-        port = pCfg.port;
+        inherit (pCfg) port;
         order = 10;
       }
     ];
 
     server.services.postgresql = {
       name = "PostgreSQL";
-      port = pCfg.port;
+      inherit (pCfg) port;
       monitors = [
         {
           name = "PostgreSQL";
           type = "port";
           hostname = "127.0.0.1";
-          port = pCfg.port;
+          inherit (pCfg) port;
           retryInterval = 30;
           group = "Netzwerk & Infrastruktur";
           order = 140;
@@ -102,7 +102,7 @@ in {
         # Creates the databases/roles the stack depends on
         notifyUnits = ["postgresql-setup.service"];
         inherit (pCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = pg.notifyBin;
+        inherit (pg) notifyBin;
         # pg_isready needs no credentials and reports "rejecting connections"
         # during crash recovery, which the start grace period absorbs.
         probes = [

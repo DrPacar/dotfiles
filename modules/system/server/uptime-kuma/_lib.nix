@@ -71,8 +71,8 @@
     settings = {
       keepDataPeriodDays = uCfg.retentionDays;
       primaryBaseURL = externalUrl;
-      trustProxy = uCfg.trustProxy;
-      checkUpdate = uCfg.checkUpdate;
+      inherit (uCfg) trustProxy;
+      inherit (uCfg) checkUpdate;
     };
     notification = {
       enable = uCfg.notifications.ntfy.enable;

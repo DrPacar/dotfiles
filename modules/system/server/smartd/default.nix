@@ -37,7 +37,7 @@ in {
 
     services.smartd = {
       enable = true;
-      autodetect = sCfg.autodetect;
+      inherit (sCfg) autodetect;
       devices = mkIf (sCfg.devices != []) sCfg.devices;
       defaults = {
         autodetected = smartdFlags;
@@ -59,7 +59,7 @@ in {
       name = "SMART Monitoring";
       health = {
         units = ["smartd.service"];
-        notifyBin = sd.notifyBin;
+        inherit (sd) notifyBin;
       };
     };
 

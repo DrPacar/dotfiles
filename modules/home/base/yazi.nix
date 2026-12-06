@@ -243,7 +243,7 @@ in {
           bold = true;
         };
         inactive = {
-          fg = colors.fg;
+          inherit (colors) fg;
           bg = colors.surface;
         };
       };
@@ -277,7 +277,7 @@ in {
           bold = true;
         };
         progress_label = {
-          fg = colors.fg;
+          inherit (colors) fg;
           bold = true;
         };
         progress_normal = {
@@ -298,13 +298,13 @@ in {
       select = {
         border = {fg = colors.blue;};
         active = {fg = colors.purple;};
-        inactive = {fg = colors.fg;};
+        inactive = {inherit (colors) fg;};
       };
 
       input = {
         border = {fg = colors.blue;};
-        title = {fg = colors.fg;};
-        value = {fg = colors.fg;};
+        title = {inherit (colors) fg;};
+        value = {inherit (colors) fg;};
         selected = {bg = colors.surface;};
       };
 
@@ -314,12 +314,12 @@ in {
           bg = colors.surface;
           fg = colors.blue;
         };
-        inactive = {fg = colors.fg;};
+        inactive = {inherit (colors) fg;};
       };
 
       tasks = {
         border = {fg = colors.blue;};
-        title = {fg = colors.fg;};
+        title = {inherit (colors) fg;};
         hovered = {underline = true;};
       };
 
@@ -327,7 +327,7 @@ in {
         mask = {bg = colors.surface;};
         cand = {fg = colors.cyan;};
         rest = {fg = colors.purple;};
-        desc = {fg = colors.fg;};
+        desc = {inherit (colors) fg;};
         separator = "  ";
         separator_style = {fg = colors.border;};
       };
@@ -335,13 +335,13 @@ in {
       help = {
         on = {fg = colors.cyan;};
         run = {fg = colors.purple;};
-        desc = {fg = colors.fg;};
+        desc = {inherit (colors) fg;};
         hovered = {
           bg = colors.surface;
           bold = true;
         };
         footer = {
-          fg = colors.fg;
+          inherit (colors) fg;
           bg = colors.surface;
         };
       };

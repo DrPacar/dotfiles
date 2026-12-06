@@ -1,4 +1,4 @@
-{...}: {
+_: {
   wayland.windowManager.hyprland.settings = {
     window_rule = [
       # Global window defaults: prevent unrequested maximize states and keep fullscreen awake

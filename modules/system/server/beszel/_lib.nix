@@ -25,15 +25,15 @@
     else null;
 
   syncPayload = {
-    dbPath = dbPath;
-    appUrl = appUrl;
+    inherit dbPath;
+    inherit appUrl;
     trustedProxyHeaders = [
       "X-Real-IP"
       "X-Forwarded-For"
     ];
     ntfyEnable = bzCfg.notifications.ntfy.enable;
     ntfyUrl = bzCfg.notifications.ntfy.url;
-    ntfyTokenFile = ntfyTokenFile;
+    inherit ntfyTokenFile;
     alertsEnable = bzCfg.alerts.enable;
     alertRules = bzCfg.alerts.rules;
     hostName = config.networking.hostName;

@@ -86,8 +86,6 @@
     nixpkgs,
     flake-parts,
     home-manager,
-    zen-browser,
-    treefmt-nix,
     ...
   }:
     flake-parts.lib.mkFlake {inherit inputs;} {
@@ -107,7 +105,7 @@
             (_name: type: type == "directory")
             (builtins.readDir hostDir)
           );
-          lib = nixpkgs.lib;
+          inherit (nixpkgs) lib;
 
           # Servers track the stable release (fewer breaking changes for stateful
           # services such as PostgreSQL, Immich and Paperless); desktops track unstable.

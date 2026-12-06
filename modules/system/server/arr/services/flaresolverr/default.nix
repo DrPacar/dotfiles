@@ -41,7 +41,7 @@ in {
       name = "FlareSolverr";
       port = cfg.flaresolverr.port;
       subdomain = cfg.flaresolverr.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = cfg.flaresolverr.expose;
       dashboard = {
         enable = cfg.flaresolverr.expose;

@@ -73,11 +73,11 @@ in {
     services.paperless = {
       enable = true;
       address = "127.0.0.1";
-      port = pCfg.port;
-      dataDir = pCfg.dataDir;
-      mediaDir = pCfg.mediaDir;
-      consumptionDir = pCfg.consumptionDir;
-      consumptionDirIsPublic = pCfg.consumptionDirIsPublic;
+      inherit (pCfg) port;
+      inherit (pCfg) dataDir;
+      inherit (pCfg) mediaDir;
+      inherit (pCfg) consumptionDir;
+      inherit (pCfg) consumptionDirIsPublic;
       passwordFile = mkIf (pCfg.passwordFile != null) pCfg.passwordFile;
       configureTika = pCfg.officeSupport.enable;
 
@@ -232,8 +232,8 @@ in {
 
     server.services.paperless = {
       name = "Paperless-ngx";
-      port = pCfg.port;
-      subdomain = pCfg.subdomain;
+      inherit (pCfg) port;
+      inherit (pCfg) subdomain;
       aliases = pCfg.aliases or ["docs"];
       proxy.enable = true;
       dashboard = {
@@ -275,7 +275,7 @@ in {
           ++ lib.optional pCfg.exporter.enable "paperless-exporter.service";
         dependsOn = lib.optional (pl.usePostgres && (cfg.postgresql.enable or false)) "postgresql";
         inherit (pCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = pl.notifyBin;
+        inherit (pl) notifyBin;
         probes =
           [
             {

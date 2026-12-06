@@ -32,7 +32,7 @@
 
   normalizeProbe = svc: p: {
     inherit (p) name type method expectStatus expectBody followRedirects host port query queryType command timeout requireActive;
-    url = p.url;
+    inherit (p) url;
     unit =
       if p.unit != null
       then p.unit

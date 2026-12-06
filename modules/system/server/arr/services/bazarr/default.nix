@@ -223,7 +223,7 @@ in {
       name = "Bazarr";
       port = cfg.bazarr.port;
       subdomain = cfg.bazarr.subdomain;
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;

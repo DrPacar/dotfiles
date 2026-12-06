@@ -67,10 +67,10 @@ in {
     ];
 
     backup.client = mkIf (cfg.enable && bCfg.enable) {
-      paths = bCfg.paths;
+      inherit (bCfg) paths;
       exclude = mkIf (bCfg.exclude != []) bCfg.exclude;
       databases = {
-        sqlite = bCfg.sqlite;
+        inherit (bCfg) sqlite;
         postgresql.enable = mkIf bCfg.postgresql true;
       };
     };

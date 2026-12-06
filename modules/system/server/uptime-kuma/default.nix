@@ -74,8 +74,8 @@ in {
 
     server.services.uptime-kuma = {
       name = "Uptime Kuma";
-      port = uCfg.port;
-      subdomain = uCfg.subdomain;
+      inherit (uCfg) port;
+      inherit (uCfg) subdomain;
       aliases = ["status"];
       proxy.enable = true;
       dashboard = {
@@ -96,7 +96,7 @@ in {
         units = lib.optional uCfg.watchdog.enable "uptime-kuma.service";
         notifyUnits = lib.optional uCfg.sync.enable "uptime-kuma-sync.service";
         inherit (uCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = uk.notifyBin;
+        inherit (uk) notifyBin;
         probes = [
           {
             name = "Web API";

@@ -120,8 +120,8 @@ in {
 
     server.services.notify = {
       name = "Ntfy Alerts";
-      port = notifyCfg.port;
-      subdomain = notifyCfg.subdomain;
+      inherit (notifyCfg) port;
+      inherit (notifyCfg) subdomain;
       aliases = ["notify" "alerts"];
       proxy.enable = true;
       dashboard = {

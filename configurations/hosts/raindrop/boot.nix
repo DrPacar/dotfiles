@@ -1,8 +1,4 @@
-{
-  config,
-  pkgs,
-  ...
-}: {
+_: {
   boot.loader.grub = {
     enable = true;
     efiSupport = true;

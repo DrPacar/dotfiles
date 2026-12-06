@@ -22,7 +22,7 @@
 
   isRestricted = r: r.sources.ipv4 != [] || r.sources.ipv6 != [];
   plainRules = lib.filterAttrs (_: r: !isRestricted r) rules;
-  restrictedRules = lib.filterAttrs (_: r: isRestricted r) rules;
+  restrictedRules = lib.filterAttrs (_: isRestricted) rules;
 
   set = items: "{ ${concatStringsSep ", " items} }";
   quote = s: "\"${s}\"";

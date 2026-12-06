@@ -74,7 +74,7 @@
         enabled = true;
       }
       {
-        domain = cfg.domain;
+        inherit (cfg) domain;
         answer = singleIpFallback;
         enabled = true;
       }
@@ -376,7 +376,7 @@ in {
       health = {
         units = lib.optional cfg.adguard.watchdog.enable "adguardhome.service";
         inherit (cfg.adguard.watchdog) failureThreshold startGraceSec;
-        notifyBin = adg.notifyBin;
+        inherit (adg) notifyBin;
         probes = [
           {
             name = "Web UI";

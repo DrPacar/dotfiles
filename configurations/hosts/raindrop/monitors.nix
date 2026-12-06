@@ -1,4 +1,4 @@
-{...}: let
+_: let
   internalDisplay = "desc:California Institute of Technology 0x1425";
 in {
   displays = {

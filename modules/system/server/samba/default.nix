@@ -228,7 +228,7 @@ in {
           ++ optionals sCfg.wsdd ["samba-wsdd.service"]
         );
         inherit (sCfg.watchdog) failureThreshold startGraceSec;
-        notifyBin = sb.notifyBin;
+        inherit (sb) notifyBin;
         probes = [
           {
             name = "SMB listener";

@@ -174,7 +174,7 @@ in {
       port = cfg.qbittorrent.webuiPort;
       subdomain = cfg.qbittorrent.subdomain;
       aliases = ["qbittorrent"];
-      domain = cfg.domain;
+      inherit (cfg) domain;
       proxy.enable = true;
       dashboard = {
         enable = true;
@@ -209,7 +209,7 @@ in {
         requireActive = lib.optional qbit.vpnEnabled "${qbit.vpnNs}.service";
         inherit (cfg.qbittorrent.watchdog) failureThreshold;
         startGraceSec = 180;
-        notifyBin = qbit.notifyBin;
+        inherit (qbit) notifyBin;
         probes = [
           {
             name = "WebUI";

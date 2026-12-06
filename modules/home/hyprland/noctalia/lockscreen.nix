@@ -1,4 +1,4 @@
-{...}: {
+_: {
   programs.noctalia.settings.lockscreen = {
     enabled = true;
     blurred_desktop = false;

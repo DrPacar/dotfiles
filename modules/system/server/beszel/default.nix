@@ -149,8 +149,8 @@ in {
 
     server.services.beszel = {
       name = "Beszel";
-      port = bzCfg.port;
-      subdomain = bzCfg.subdomain;
+      inherit (bzCfg) port;
+      inherit (bzCfg) subdomain;
       aliases = ["system"];
       proxy.enable = true;
       dashboard = {
