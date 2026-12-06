@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 
 LOCAL_DIR="$HOME/.local/share/typst/packages/local"
@@ -50,6 +51,7 @@ while [[ $# -gt 0 ]]; do
 		echo "Available Typst templates:"
 		templates=$(list_templates)
 		if [ -n "$templates" ]; then
+			# shellcheck disable=SC2001 # prefix every line, not a single substitution
 			echo "$templates" | sed 's/^/  • /'
 		else
 			echo "  No templates found in $LOCAL_DIR"
@@ -125,6 +127,7 @@ if [ -n "$TEMPLATE" ]; then
 		echo "Available templates:"
 		templates=$(list_templates)
 		if [ -n "$templates" ]; then
+			# shellcheck disable=SC2001 # prefix every line, not a single substitution
 			echo "$templates" | sed 's/^/  • /'
 		else
 			echo "  (None found in $LOCAL_DIR)"
