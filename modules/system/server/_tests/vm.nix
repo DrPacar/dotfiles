@@ -135,6 +135,9 @@ in
             };
           };
 
+          # Slow-query logs mean nothing on an emulated CI runner and only add load
+          postgresql.logging.logMinDurationStatement = -1;
+
           # Fast supervision cadence for the test
           supervisor = {
             intervalSec = 15;
