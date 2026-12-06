@@ -14,10 +14,12 @@
 
   notifyHookScript = pkgs.writeShellApplication {
     name = "smartd-notify-hook";
-    runtimeInputs = with pkgs; [coreutils];
-    runtimeEnv = {
-      NOTIFY_BIN = sd.notifyBin;
-    };
+    runtimeInputs = with pkgs; [coreutils jq smartmontools];
+    runtimeEnv =
+      sd.commonEnv
+      // {
+        NOTIFY_BIN = sd.notifyBin;
+      };
     text = builtins.readFile ./scripts/notify-hook.sh;
   };
 in {
