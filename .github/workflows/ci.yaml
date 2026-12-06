@@ -6,12 +6,30 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Called by the flake update workflow to test its pull request before merging
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test
+        type: string
+        required: true
+      base-ref:
+        description: Commit to compare package changes against
+        type: string
+        required: true
+      pr-number:
+        description: Pull request that gets the package diff comment
+        type: string
+        required: true
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -28,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
@@ -50,6 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - id: list
@@ -67,6 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Evaluate system closure
@@ -82,11 +103,15 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Set for pull requests and for update PRs tested via workflow_call
+      BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.sha }}
+      PR_NUMBER: ${{ inputs.pr-number || github.event.pull_request.number }}
     strategy:
       fail-fast: false
       matrix:
         # Desktops are fully evaluated above; the server is also built,
-        # because it deploys straight from main.
+        # because it deploys from the deploy branch this workflow advances.
         host: [haven]
     steps:
       - name: Free disk space
@@ -95,8 +120,9 @@ jobs:
           df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          fetch-depth: ${{ env.BASE_REF != '' && '0' || '1' }}
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
@@ -109,13 +135,12 @@ jobs:
           HOST: ${{ matrix.host }}
         run: nix build -L --out-link result-new ".#nixosConfigurations.${HOST}.config.system.build.toplevel"
       - name: Build base branch for comparison
-        if: github.event_name == 'pull_request'
+        if: env.BASE_REF != ''
         env:
           HOST: ${{ matrix.host }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: nix build --out-link result-old "git+file://${PWD}?rev=${BASE}#nixosConfigurations.${HOST}.config.system.build.toplevel"
+        run: nix build --out-link result-old "git+file://${PWD}?rev=${BASE_REF}#nixosConfigurations.${HOST}.config.system.build.toplevel"
       - name: Summarise package changes
-        if: github.event_name == 'pull_request'
+        if: env.BASE_REF != ''
         env:
           HOST: ${{ matrix.host }}
         run: |
@@ -128,12 +153,11 @@ jobs:
           } >diff.md
           cat diff.md >>"$GITHUB_STEP_SUMMARY"
       - name: Comment on pull request
-        if: github.event_name == 'pull_request'
+        if: env.PR_NUMBER != ''
         continue-on-error: true # read-only token on pull requests from forks
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file diff.md --edit-last --create-if-none
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file diff.md --edit-last --create-if-none
 
   vm-test:
     name: Server VM test
@@ -145,6 +169,7 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
@@ -168,3 +193,25 @@ jobs:
               | grep -vE 'tailscaled|bootstrapDNS' | tail -n 120
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
+
+  promote:
+    name: Promote to deploy branch
+    needs: [lint, eval, build, vm-test]
+    # Only for main itself, never for pull requests or update candidates
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fast-forward deploy to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # force=false: deploy only ever moves forward
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/deploy" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/deploy" -f sha="${GITHUB_SHA}" -F force=false
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref=refs/heads/deploy -f sha="${GITHUB_SHA}"
+          fi
+          echo "deploy -> ${GITHUB_SHA}" >>"$GITHUB_STEP_SUMMARY"
