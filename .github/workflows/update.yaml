@@ -5,22 +5,31 @@ on:
     - cron: "0 0 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: update-flake-inputs
+  cancel-in-progress: false
+
 jobs:
   update:
     name: Update flake inputs
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      # Credentials stay persisted on purpose: the job pushes the updated lock file.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
       - name: Update flake.lock
         run: nix flake update
       - name: Commit updated flake.lock
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7.2.1
         with:
-          commit_message: "update flake inputs"
+          commit_message: "chore(flake): update flake inputs"
           file_pattern: flake.lock
