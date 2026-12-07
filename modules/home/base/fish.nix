@@ -61,11 +61,6 @@
     interactiveShellInit = ''
       set -g fish_greeting ""
       microfetch
-
-      # Completions for send_file script
-      complete -c send_file -s n -l no-auto -d "Disable auto-selecting device"
-      complete -c send_file -s h -l help -d "Show help message"
-      complete -c send_file -F
     '';
   };
 }

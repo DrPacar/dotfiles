@@ -122,7 +122,7 @@ fi
 
 # --- Device Selection ---
 if [[ -n $TARGET_DEVICE ]]; then
-	MATCH=$(echo "$DEVICES" | grep -i "$TARGET_DEVICE" | head -n 1 || true)
+	MATCH=$(echo "$DEVICES" | grep -iF -- "$TARGET_DEVICE" | head -n 1 || true)
 	if [[ -z $MATCH ]]; then
 		echo "❌ Device '$TARGET_DEVICE' not found in reachable devices:"
 		echo "$DEVICES" | cut -d' ' -f2- | sed 's/^/   - /'
@@ -158,10 +158,10 @@ ERROR_COUNT=0
 if [[ -n $TEXT_TO_SEND ]]; then
 	echo "💬 Sending text to $DEVICE_NAME..."
 	if kdeconnect-cli -d "$DEVICE_ID" --share-text "$TEXT_TO_SEND" 2>/dev/null; then
-		((SUCCESS_COUNT++))
+		SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
 	else
 		echo "❌ Failed to send text."
-		((ERROR_COUNT++))
+		ERROR_COUNT=$((ERROR_COUNT + 1))
 	fi
 fi
 
@@ -169,26 +169,26 @@ for item in "${ITEMS[@]}"; do
 	if [[ $item =~ ^https?:// ]]; then
 		echo "🔗 Sending URL: $item"
 		if kdeconnect-cli -d "$DEVICE_ID" --share "$item" 2>/dev/null; then
-			((SUCCESS_COUNT++))
+			SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
 		else
 			echo "❌ Failed to send URL: $item"
-			((ERROR_COUNT++))
+			ERROR_COUNT=$((ERROR_COUNT + 1))
 		fi
 	elif [[ -f $item ]]; then
 		ABS_PATH=$(realpath "$item")
 		echo "📄 Sending file: $(basename "$ABS_PATH")"
 		if kdeconnect-cli -d "$DEVICE_ID" --share "$ABS_PATH" 2>/dev/null; then
-			((SUCCESS_COUNT++))
+			SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
 		else
 			echo "❌ Failed to send file: $(basename "$ABS_PATH")"
-			((ERROR_COUNT++))
+			ERROR_COUNT=$((ERROR_COUNT + 1))
 		fi
 	elif [[ -d $item ]]; then
 		echo "⚠️ Warning: '$item' is a directory. KDE Connect only supports individual files or URLs."
-		((ERROR_COUNT++))
+		ERROR_COUNT=$((ERROR_COUNT + 1))
 	else
 		echo "⚠️ Warning: '$item' not found (neither an existing file nor a valid URL). Skipping."
-		((ERROR_COUNT++))
+		ERROR_COUNT=$((ERROR_COUNT + 1))
 	fi
 done
 
