@@ -4,6 +4,8 @@
   perSystem = _: {
     # End-to-end VM test of the server modules (supervision, hardening, firewall)
     checks.server-vm = import ../system/server/_tests/vm.nix {flake = inputs.self;};
+    # End-to-end VM test of the system VPN (killswitch, bypass, DNS, watchdog)
+    checks.system-vpn-vm = import ../system/network/system_vpn/_tests/vm.nix {flake = inputs.self;};
 
     pre-commit.settings = {
       src = ../..;

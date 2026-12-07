@@ -37,7 +37,7 @@ Hosts pick modules by directory name, e.g. `"server"` imports everything under `
 ```sh
 nh os switch       # build and activate the current host
 nix fmt            # format everything
-nix flake check    # lint, evaluate every host and run the server VM test
+nix flake check    # lint, evaluate every host and run the server and system VPN VM tests
 nix develop        # dev shell with pre-commit hooks
 ```
 

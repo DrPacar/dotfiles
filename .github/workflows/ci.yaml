@@ -160,7 +160,7 @@ jobs:
         run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file diff.md --edit-last --create-if-none
 
   vm-test:
-    name: Server VM test
+    name: VM tests
     needs: lint
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -180,8 +180,10 @@ jobs:
           skipPush: ${{ github.event_name == 'pull_request' }}
       - name: Check KVM
         run: test -w /dev/kvm && echo "KVM available"
-      - name: Run end-to-end VM test
-        run: nix build -L --no-link .#checks.x86_64-linux.server-vm 2>&1 | tee vm-test.log
+      - name: Run end-to-end VM tests (server, system VPN)
+        run: |
+          set -o pipefail
+          nix build -L --no-link .#checks.x86_64-linux.server-vm .#checks.x86_64-linux.system-vpn-vm 2>&1 | tee vm-test.log
       - name: Summarise VM test failure
         if: failure()
         run: |
