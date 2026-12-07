@@ -108,7 +108,7 @@ in {
       opener = {
         edit = [
           {
-            run = ''command -v nvim >/dev/null && nvim %s || ''${EDITOR:-nano} %s'';
+            run = "nvim %s";
             block = true;
             desc = "Neovim";
           }
@@ -121,21 +121,21 @@ in {
         ];
         image = [
           {
-            run = ''command -v imv >/dev/null && imv %s || xdg-open %s'';
+            run = ''if command -v imv >/dev/null; then imv %s; else xdg-open %s; fi'';
             orphan = true;
             desc = "imv";
           }
         ];
         pdf = [
           {
-            run = ''command -v zathura >/dev/null && zathura %s || xdg-open %s'';
+            run = ''if command -v zathura >/dev/null; then zathura %s; else xdg-open %s; fi'';
             orphan = true;
             desc = "Zathura";
           }
         ];
         play = [
           {
-            run = ''command -v mpv >/dev/null && mpv %s || xdg-open %s'';
+            run = ''if command -v mpv >/dev/null; then mpv %s; else xdg-open %s; fi'';
             orphan = true;
             desc = "mpv";
           }
@@ -432,11 +432,6 @@ in {
             on = ["c" "a"];
             run = "plugin compress";
             desc = "Archive selected files";
-          }
-          {
-            on = ["c" "z"];
-            run = "plugin compress";
-            desc = "Archive selected files (zip)";
           }
           {
             on = ["c" "P"];
