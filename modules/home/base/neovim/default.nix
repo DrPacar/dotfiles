@@ -24,7 +24,7 @@
       jdt-language-server
 
       # Formatters
-      nixfmt
+      alejandra
       stylua
       typstyle
       google-java-format

@@ -100,7 +100,7 @@ local conform_ok, conform = pcall(require, "conform")
 if conform_ok then
   conform.setup({
     formatters_by_ft = {
-      nix = { "nixfmt" },
+      nix = { "alejandra" },
       typst = { "typstyle" },
       lua = { "stylua" },
       java = { "google-java-format" },
