@@ -16,7 +16,8 @@ Create, compile, watch, and edit Typst documents.
 
 Options:
   -l, --list-templates    List available local templates
-  -t, --template [NAME]   Specify template or select interactively with fzf
+  -t, --template [NAME]   Use template NAME, or pick one with fzf when NAME
+                          is omitted or not an installed template
   -n, --no-viewer         Do not launch the PDF viewer (zathura)
   -h, --help              Show this help message and exit
 
@@ -24,6 +25,7 @@ Examples:
   work_on assignment1 uni      Create/open assignment1.typ with uni template
   work_on notes privat         Create/open notes.typ with privat template
   work_on -t notes             Interactively choose template for notes.typ
+  work_on -t uni notes         Create/open notes.typ with uni template
   work_on -n document          Open document.typ without launching PDF viewer
   work_on document             Create/open with default document layout
 EOF
@@ -63,7 +65,9 @@ while [[ $# -gt 0 ]]; do
 		shift
 		;;
 	-t | --template)
-		if [[ -n ${2:-} && $2 != -* ]]; then
+		# The next word is a template only if one with that name exists;
+		# otherwise it is the document and the template is picked with fzf.
+		if [[ -n ${2:-} && $2 != -* && -d "$LOCAL_DIR/$2" ]]; then
 			TEMPLATE="$2"
 			shift 2
 		else
@@ -151,7 +155,7 @@ fi
 if [ ! -f "$TARGET" ]; then
 	if [ -n "$TEMPLATE" ]; then
 		PKG_DIR="$LOCAL_DIR/$TEMPLATE"
-		CONTENT_FILE="$(find "$PKG_DIR" -name "content.typ" 2>/dev/null | head -n 1)"
+		CONTENT_FILE="$(find "$PKG_DIR" -name content.typ -print -quit 2>/dev/null)"
 
 		if [ -n "$CONTENT_FILE" ] && [ -f "$CONTENT_FILE" ]; then
 			cat "$CONTENT_FILE" >"$TARGET"
@@ -178,21 +182,42 @@ fi
 
 PDF="${TARGET%.typ}.pdf"
 
-# Document-specific logfile for parallel instances
+# One log per document path, in the private runtime dir, so parallel
+# instances and same-named documents in different folders never collide
 DOC_NAME="$(basename "$TARGET" .typ)"
-LOGFILE="/tmp/typst-watch-${DOC_NAME}-${USER}.log"
+if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+	LOG_DIR="$XDG_RUNTIME_DIR/work_on"
+	mkdir -p "$LOG_DIR"
+else
+	LOG_DIR="$(mktemp -d)"
+fi
+LOGFILE="$LOG_DIR/${DOC_NAME}-$(printf '%s' "$TARGET" | sha256sum | cut -c1-8).log"
 
 # Initial compilation so the PDF exists before the viewer opens
 if ! typst compile "$TARGET" "$PDF" 2>"$LOGFILE"; then
 	echo "⚠️ Warning: Initial compilation failed. See $LOGFILE"
 fi
 
+# Cleanup handler: kill both typst watch and PDF viewer on exit; set before
+# either is started so an interrupt in between leaves nothing behind
+cleanup() {
+	if [ -n "${TYPST_PID:-}" ]; then
+		kill "$TYPST_PID" 2>/dev/null || true
+	fi
+	if [ -n "${VIEWER_PID:-}" ]; then
+		kill "$VIEWER_PID" 2>/dev/null || true
+	fi
+}
+trap cleanup EXIT INT TERM
+
+TYPST_PID=""
+VIEWER_PID=""
+
 # Start typst watch in background
 typst watch "$TARGET" "$PDF" >>"$LOGFILE" 2>&1 &
 TYPST_PID=$!
 
 # Viewer logic
-VIEWER_PID=""
 if [ "$NO_VIEWER" -eq 0 ]; then
 	ACTIVE_WIN=""
 	if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
@@ -212,17 +237,6 @@ if [ "$NO_VIEWER" -eq 0 ]; then
 		(sleep 0.2 && hyprctl dispatch focuswindow "address:$ACTIVE_WIN" >/dev/null 2>&1) &
 	fi
 fi
-
-# Cleanup handler: kill both typst watch and PDF viewer on exit
-cleanup() {
-	if [ -n "${TYPST_PID:-}" ]; then
-		kill "$TYPST_PID" 2>/dev/null || true
-	fi
-	if [ -n "${VIEWER_PID:-}" ]; then
-		kill "$VIEWER_PID" 2>/dev/null || true
-	fi
-}
-trap cleanup EXIT INT TERM
 
 # Open editor
 "${EDITOR:-nvim}" "$TARGET"
