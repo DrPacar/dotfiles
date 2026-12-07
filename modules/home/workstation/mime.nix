@@ -213,6 +213,16 @@ in {
     mimeType = directoryMimes;
   };
 
+  # Apps reveal files through the org.freedesktop.FileManager1 D-Bus name,
+  # which Nautilus claims system-wide. This user-level service file takes
+  # precedence and fails at once, so apps fall back to opening the folder
+  # via the inode/directory default above (yazi).
+  xdg.dataFile."dbus-1/services/org.freedesktop.FileManager1.service".text = ''
+    [D-BUS Service]
+    Name=org.freedesktop.FileManager1
+    Exec=${pkgs.coreutils}/bin/false
+  '';
+
   xdg.desktopEntries.url-handler = {
     name = "URL Handler";
     genericName = "Web URL Dispatcher";
