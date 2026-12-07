@@ -1,10 +1,11 @@
+# Front end for tu-vpn.service from modules/system/openconnect.nix
 {pkgs, ...}: let
-  tuVpn = pkgs.writeShellScriptBin "tu-vpn" ''
-    export PATH="${pkgs.lib.makeBinPath (with pkgs; [openconnect psmisc libnotify procps iproute2 coreutils])}:$PATH"
-    ${builtins.readFile ./tu_vpn.sh}
-  '';
+  tuVpn = pkgs.writeShellApplication {
+    name = "tu-vpn";
+    # systemctl and journalctl come from the host, matching its systemd
+    runtimeInputs = with pkgs; [coreutils iproute2 libnotify];
+    text = builtins.readFile ./tu_vpn.sh;
+  };
 in {
-  home.packages = [
-    tuVpn
-  ];
+  home.packages = [tuVpn];
 }
