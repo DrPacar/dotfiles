@@ -273,10 +273,12 @@
       enable = true;
       repository = "/var/backup/restic";
       timerConfig = {
-        OnCalendar = "*-*-* 04:00:00";
+        OnCalendar = "*-*-01/2 04:00:00"; # Every 2 days at 04:00
         Persistent = true;
         RandomizedDelaySec = "15m";
       };
+      # Runs are ~48h apart (plus the random delay), so one missed run alerts at 60h
+      maxAgeHours = 60;
       # Retention: the module default for local repositories (7 daily, 4 weekly,
       # 12 monthly, 1 yearly), so a file deleted or damaged by mistake can still be
       # restored weeks later
