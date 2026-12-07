@@ -1,5 +1,3 @@
 {pkgs, ...}: {
-  home.packages = with pkgs; [
-    pkgs.claude-code
-  ];
+  home.packages = [pkgs.claude-code];
 }
