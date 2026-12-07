@@ -1,5 +1,8 @@
 {pkgs, ...}: {
   environment.systemPackages = with pkgs; [
+    # Lets Ghostty sessions (TERM=xterm-ghostty) work over SSH, also as root
+    ghostty.terminfo
+
     # file & disk
     fd
     ripgrep
