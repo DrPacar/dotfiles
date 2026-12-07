@@ -9,8 +9,6 @@
 
   programs.gamemode.enable = true;
 
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
+  # 32-bit drivers for Proton and older games
+  hardware.graphics.enable32Bit = true;
 }

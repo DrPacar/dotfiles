@@ -20,8 +20,5 @@
     # general
     git
     jq
-    gcc
-    # nix
-    direnv
   ];
 }

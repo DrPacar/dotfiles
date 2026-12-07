@@ -52,7 +52,7 @@ in {
 
   sops = {
     defaultSopsFormat = "yaml";
-    age.keyFile = "/home/luka/.config/sops/age/keys.txt";
+    age.keyFile = "/home/${config.user.primary}/.config/sops/age/keys.txt";
 
     secrets = allSecrets;
   };

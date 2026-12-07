@@ -9,7 +9,6 @@
       "gaming"
       "virtualization"
       "kdeconnect"
-      "server"
 
       # gui
       "gnome"
