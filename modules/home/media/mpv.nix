@@ -11,7 +11,7 @@
       # Quality & Hardware acceleration
       hwdec = "auto-safe";
       vo = "gpu";
-      profile = "gpu-hq";
+      profile = "high-quality"; # formerly gpu-hq, now only an alias
 
       # Window behavior
       keep-open = "yes";
