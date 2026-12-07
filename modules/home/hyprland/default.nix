@@ -34,6 +34,11 @@ in {
     portalPackage = null;
     configType = "lua";
 
+    # Pass the whole session environment (including the env list below) to
+    # systemd and D-Bus, so services such as the Ghostty instance and the
+    # shells it spawns see the same variables as Hyprland's own children.
+    systemd.variables = ["--all"];
+
     settings = {
       monitor = monitors;
       workspace_rule = workspaces;
