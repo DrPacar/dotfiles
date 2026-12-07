@@ -31,7 +31,6 @@
   ];
 
   home.sessionVariables = {
-    IDEA_VM_OPTIONS = "$HOME/.config/JetBrains/IntelliJIdea2026.1/idea64.vmoptions";
     _JAVA_AWT_WM_NONREPARENTING = "1";
   };
 }
