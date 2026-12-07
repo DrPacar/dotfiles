@@ -306,20 +306,27 @@
       "podman0"
       "br-+"
     ];
-    lanSubnets = [
-      "192.168.0.0/24"
-      "100.64.0.0/10"
-    ];
+    # Tailscale (100.64.0.0/10) is reached through tailscale0, never the LAN interface
+    lanSubnets = ["192.168.0.0/24"];
     bypass = {
       users = ["luka"];
-    };
-    splitDns = {
-      localDomains = [
-        "~local"
-        "~home.arpa"
-        "~lan"
-        "~lukpac.dev"
+      services = [
+        # Upstream push for iOS must get out even while the tunnel is down,
+        # otherwise "VPN down" alerts never arrive (only a topic hash leaves)
+        "ntfy-sh"
+        # Auto-deploy must be able to fetch a fix for a broken tunnel
+        "nixos-upgrade"
       ];
     };
+    # haven resolves through its own AdGuard (networking.nameservers = 127.0.0.1),
+    # whose upstream queries still go through the tunnel
+    splitDns.useTunnelResolver = false;
+  };
+
+  # The tunnel's private key: only wg-quick (root) reads it, not the whole wheel group
+  sops.secrets.system_wireguard_conf = {
+    owner = "root";
+    group = "root";
+    mode = "0400";
   };
 }
