@@ -1,4 +1,15 @@
-{osConfig, ...}: {
+{
+  osConfig,
+  pkgs,
+  ...
+}: let
+  # Loads the signing key into the agent before ssh-keygen signs, so the
+  # passphrase is asked once per session instead of once per commit.
+  signer = pkgs.writeShellScriptBin "ssh-keygen-wrapper" ''
+    export PATH="${pkgs.lib.makeBinPath (with pkgs; [openssh coreutils gnugrep git])}:$PATH"
+    ${builtins.readFile ./ssh-keygen-wrapper.sh}
+  '';
+in {
   programs.git = {
     enable = true;
     lfs.enable = true;
@@ -18,7 +29,7 @@
       format = "ssh";
       key = "~/.ssh/${osConfig.networking.hostName}.pub";
       signByDefault = true;
-      signer = "ssh-keygen-wrapper";
+      signer = "${signer}/bin/ssh-keygen-wrapper";
       allowedSigners = ''
         lukapacar06@gmail.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9ahMh0Tcn58e2gANWRpyECO/zGO/At2tk7eD70KGxl luka@lighthouse
         lukapacar06@gmail.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEK+FcUtXmUuiDkdlye5eDnlWipnPwzQmBFVGogWvUlM luka@raindrop
