@@ -34,10 +34,16 @@
 
   renderRules = rules: concatMapStringsSep "\n" (r: "  " + r) rules;
 
+  # Only connections a bypassed process opens itself are marked (ct direction original);
+  # replies to incoming connections keep the normal path (LAN, Tailscale or tunnel).
+  markBypass = "ct direction original meta mark 0 meta mark set ${vpn.bypassFwmark}";
+
   mangleRules =
     optionals vpn.bypassActive [
-      "meta skgid ${toString vpn.bypassGid} meta mark 0 meta mark set ${vpn.bypassFwmark};"
+      "meta skgid ${toString vpn.bypassGid} ${markBypass};"
     ]
+    # A unit's cgroup sits at level 2 (system.slice/x.service) or deeper in nested slices
+    ++ optionals (vpn.bypassUnits != []) (map (level: "socket cgroupv2 level ${toString level} @${vpn.bypassSet} ${markBypass};") [2 3 4])
     ++ [
       "oifname \"${cfg.interfaceName}\" meta mark != ${vpn.bypassFwmark} tcp flags syn / syn,rst tcp option maxseg size set rt mtu;"
     ];
@@ -77,12 +83,23 @@ in {
     networking.nftables = {
       enable = true;
 
+      # The build sandbox cannot load nft_socket, so the ruleset check would reject the
+      # cgroup match; the running kernel loads it on demand (covered by the VM test).
+      preCheckRuleset = lib.mkIf (vpn.bypassUnits != []) ''
+        sed -i '/socket cgroupv2 level [0-9]* @${vpn.bypassSet} /d' ruleset.conf
+      '';
+
       tables."system-vpn" = {
         family = "inet";
         content = ''
           # Named counters for deterministic telemetry & selftest verification
           counter killswitch_reject {}
           counter forward_killswitch_reject {}
+
+          # cgroups of running bypass.services, filled by their start hook and system-vpn-bypass-sync
+          set ${vpn.bypassSet} {
+            type cgroupsv2;
+          }
 
           # Marks bypass sockets before routing and clamps TCP MSS on the VPN interface
           chain output_mangle {

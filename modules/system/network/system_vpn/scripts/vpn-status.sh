@@ -21,7 +21,10 @@ set -euo pipefail
 : "${TAILSCALE_FWMARK:?TAILSCALE_FWMARK environment variable is required}"
 : "${TAILSCALE_ENABLED:?TAILSCALE_ENABLED environment variable is required}"
 : "${SPLIT_DNS_ENABLED:?SPLIT_DNS_ENABLED environment variable is required}"
+: "${TUNNEL_RESOLVER:?TUNNEL_RESOLVER environment variable is required}"
+: "${BYPASS_SET:?BYPASS_SET environment variable is required}"
 BYPASS_GROUP="${BYPASS_GROUP:-}"
+BYPASS_UNITS="${BYPASS_UNITS:-}"
 UNIT="wg-quick-${IFACE}.service"
 
 # Privilege helper (leverages passwordless sudo if available)
@@ -119,28 +122,22 @@ do_selftest() {
 		local rules="$2"
 		local ts_net="$3"
 
-		check_rule "$rules" "RPDB $fam_label Priority 4990 (bypass mark $BYPASS_MARK -> table main)" \
-			"^4990:[[:space:]]+.*fwmark[[:space:]]+${BYPASS_MARK}[[:space:]]+lookup[[:space:]]+main"
-
 		if [ "$TAILSCALE_ENABLED" = "1" ]; then
-			check_rule "$rules" "RPDB $fam_label Priority 4991 (Tailscale mark $TAILSCALE_FWMARK -> table main)" \
-				"^4991:[[:space:]]+.*fwmark[[:space:]]+${TAILSCALE_FWMARK}[[:space:]]+lookup[[:space:]]+main"
+			check_rule "$rules" "RPDB $fam_label 4990 (Tailscale mark $TAILSCALE_FWMARK -> main)" \
+				"^4990:[[:space:]]+.*fwmark[[:space:]]+${TAILSCALE_FWMARK}[[:space:]]+lookup[[:space:]]+main"
+			check_rule "$rules" "RPDB $fam_label 4991 (to Tailnet -> table 52)" \
+				"^4991:[[:space:]]+.*to[[:space:]]+${ts_net}[[:space:]]+lookup[[:space:]]+52"
+			check_rule "$rules" "RPDB $fam_label 4992 (from Tailnet -> table 52)" \
+				"^4992:[[:space:]]+from[[:space:]]+${ts_net}[[:space:]]+lookup[[:space:]]+52"
 		fi
 
-		check_rule "$rules" "RPDB $fam_label Priority 4992 (bypass unreachable catch)" \
-			"^4992:[[:space:]]+.*fwmark[[:space:]]+${BYPASS_MARK}[[:space:]]+unreachable"
-
-		check_rule "$rules" "RPDB $fam_label Priority 5000 (LAN suppress_prefixlength 0)" \
-			"^5000:[[:space:]]+.*lookup[[:space:]]+main[[:space:]]+suppress_prefixlength[[:space:]]+0"
-
-		if [ "$TAILSCALE_ENABLED" = "1" ]; then
-			check_rule "$rules" "RPDB $fam_label Priority 5010 (Tailscale CGNAT to -> table 52)" \
-				"^5010:[[:space:]]+.*to[[:space:]]+${ts_net}[[:space:]]+lookup[[:space:]]+52"
-			check_rule "$rules" "RPDB $fam_label Priority 5011 (Tailscale CGNAT from -> table 52)" \
-				"^5011:[[:space:]]+.*from[[:space:]]+${ts_net}[[:space:]]+lookup[[:space:]]+52"
-		fi
-
-		check_rule "$rules" "RPDB $fam_label Priority 5020 (default internet -> table 51820)" \
+		check_rule "$rules" "RPDB $fam_label 5000 (bypass mark $BYPASS_MARK -> main)" \
+			"^5000:[[:space:]]+.*fwmark[[:space:]]+${BYPASS_MARK}[[:space:]]+lookup[[:space:]]+main"
+		check_rule "$rules" "RPDB $fam_label 5001 (bypass never falls into the tunnel)" \
+			"^5001:[[:space:]]+.*fwmark[[:space:]]+${BYPASS_MARK}[[:space:]]+unreachable"
+		check_rule "$rules" "RPDB $fam_label 5010 (LAN suppress_prefixlength 0)" \
+			"^5010:[[:space:]]+.*lookup[[:space:]]+main[[:space:]]+suppress_prefixlength[[:space:]]+0"
+		check_rule "$rules" "RPDB $fam_label 5020 (default internet -> table 51820)" \
 			"^5020:[[:space:]]+.*not[[:space:]]+.*fwmark[[:space:]]+${WG_FWMARK}[[:space:]]+lookup[[:space:]]+51820"
 	}
 
@@ -179,19 +176,32 @@ do_selftest() {
 
 	# Check 6: Split-DNS scoping
 	if [ "$SPLIT_DNS_ENABLED" = "1" ] && command -v resolvectl >/dev/null 2>&1; then
-		local WG_DOMAINS WG_DNS PHYS_DEFROUTE
-		WG_DOMAINS=$(resolvectl domain "$IFACE" 2>/dev/null || true)
-		if echo "$WG_DOMAINS" | grep -qF "~."; then
-			run_check "systemd-resolved global domain scope (~.) on $IFACE" 0
-		else
-			run_check "systemd-resolved global domain scope (~.) on $IFACE" 1 "missing ~."
-		fi
-
+		local WG_DOMAINS WG_DNS WG_DEFROUTE PHYS_DEFROUTE
+		WG_DOMAINS=$(resolvectl domain "$IFACE" 2>/dev/null | awk -F': ' '{print $2}' || true)
 		WG_DNS=$(resolvectl dns "$IFACE" 2>/dev/null | awk -F': ' '{print $2}' | tr -d ' ' || true)
-		if [ -n "$WG_DNS" ]; then
-			run_check "systemd-resolved active DNS servers on $IFACE" 0
+		WG_DEFROUTE=$(resolvectl default-route "$IFACE" 2>/dev/null | awk -F': ' '{print $2}' || true)
+		if [ "$TUNNEL_RESOLVER" = "1" ]; then
+			if echo "$WG_DOMAINS" | grep -qF "~."; then
+				run_check "systemd-resolved global domain scope (~.) on $IFACE" 0
+			else
+				run_check "systemd-resolved global domain scope (~.) on $IFACE" 1 "missing ~."
+			fi
+			if [ -n "$WG_DNS" ]; then
+				run_check "systemd-resolved active DNS servers on $IFACE" 0
+			else
+				run_check "systemd-resolved active DNS servers on $IFACE" 1 "no DNS configured on tunnel"
+			fi
 		else
-			run_check "systemd-resolved active DNS servers on $IFACE" 1 "no DNS configured on tunnel"
+			if [ -z "$WG_DNS" ] && [ -z "$WG_DOMAINS" ] && echo "$WG_DEFROUTE" | grep -qi "no"; then
+				run_check "Tunnel link $IFACE kept out of DNS (host resolver answers)" 0
+			else
+				run_check "Tunnel link $IFACE kept out of DNS (host resolver answers)" 1 "dns: '${WG_DNS}', domains: '${WG_DOMAINS}', default-route: '${WG_DEFROUTE}'"
+			fi
+			if resolvectl dns 2>/dev/null | awk -F': ' '/^Global/ {print $2}' | grep -q '[0-9a-f]'; then
+				run_check "systemd-resolved has a global DNS server" 0
+			else
+				run_check "systemd-resolved has a global DNS server" 1 "no global DNS server"
+			fi
 		fi
 
 		PHYS_DEFROUTE=$(resolvectl default-route "$PHYS_IFACE" 2>/dev/null | awk -F': ' '{print $2}' || true)
@@ -202,7 +212,26 @@ do_selftest() {
 		fi
 	fi
 
-	# Check 7: Physical interface leak prevention (Active Killswitch Reject Probe)
+	# Check 7: Running bypass services are in the nftables bypass set
+	if [ -n "$BYPASS_UNITS" ]; then
+		local SET_CONTENT unit cgroup
+		SET_CONTENT=$($SUDO nft list set inet system-vpn "$BYPASS_SET" 2>/dev/null || true)
+		for unit in $BYPASS_UNITS; do
+			if ! systemctl is-active --quiet "$unit"; then
+				continue
+			fi
+			cgroup=$(systemctl show --property ControlGroup --value "$unit")
+			# nft lists an element either by path or by numeric cgroup id
+			cgroup_id=$(stat -c %i "/sys/fs/cgroup${cgroup}" 2>/dev/null || echo none)
+			if [ -n "$cgroup" ] && echo "$SET_CONTENT" | grep -qE "\"${cgroup#/}\"|[{ ,]${cgroup_id}[ ,}]"; then
+				run_check "Bypass service $unit is in the bypass set" 0
+			else
+				run_check "Bypass service $unit is in the bypass set" 1 "cgroup ${cgroup:-?} missing; run: systemctl reload nftables"
+			fi
+		done
+	fi
+
+	# Check 8: Physical interface leak prevention (Active Killswitch Reject Probe)
 	echo -e "  [*] Probing physical egress on $PHYS_IFACE (testing named counter killswitch_reject)..."
 	local INIT_DROPS
 	if ! INIT_DROPS=$(get_nft_counter "killswitch_reject"); then
@@ -339,8 +368,8 @@ do_status() {
 		print_kv "Bypass Group" "${GREEN}${BYPASS_GROUP}${RESET} (use 'system-vpn bypass <cmd>' to route direct via ${PHYS_IFACE})"
 		HAS_BYPASS=1
 	fi
-	if [ -n "${BYPASS_SERVICES:-}" ]; then
-		print_kv "Bypass Services" "${GREEN}${BYPASS_SERVICES}${RESET} (primary GID bypass)"
+	if [ -n "$BYPASS_UNITS" ]; then
+		print_kv "Bypass Services" "${GREEN}${BYPASS_UNITS}${RESET} (cgroup bypass)"
 		HAS_BYPASS=1
 	fi
 	if [ "${SPLIT_DNS_ENABLED:-0}" = "1" ] && command -v resolvectl >/dev/null 2>&1; then

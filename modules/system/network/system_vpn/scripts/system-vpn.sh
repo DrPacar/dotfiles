@@ -19,7 +19,7 @@ Usage: system-vpn <command> [options]
 
 Commands:
   status [--fast|--no-ip]  Show tunnel telemetry, IP verification, and killswitch counters
-  check | selftest         Run automated 22-point routing, DNS, and leak self-test (requires sudo)
+  check | selftest         Run the routing, DNS, bypass and killswitch self-test (requires sudo)
   start | stop | restart   Manage wg-quick systemd service lifecycle
   logs                     Show recent WireGuard and watchdog journal entries
   watchdog                 Trigger an immediate watchdog health check

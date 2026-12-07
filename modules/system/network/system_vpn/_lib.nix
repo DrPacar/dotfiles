@@ -4,7 +4,7 @@
   config,
   lib,
 }: let
-  inherit (lib) concatStringsSep optional;
+  inherit (lib) concatStringsSep hasSuffix optional;
   cfg = config.networking.systemVPN;
 
   wgFwmark = "0xca6c";
@@ -12,8 +12,17 @@
   bypassGid = 5200;
   tailscaleFwmark = "0x80000/0xff0000";
 
-  # Convert legacy iptables '+' wildcard syntax to nftables/NetworkManager '*' syntax
+  # nftables set that systemd fills with the cgroups of bypass.services (NFTSet=)
+  bypassSet = "bypass_units";
+
+  # Convert legacy iptables '+' wildcard syntax to nftables '*' syntax
   normalizeIface = lib.replaceStrings ["+"] ["*"];
+
+  normalizeUnit = s:
+    if hasSuffix ".service" s
+    then s
+    else "${s}.service";
+  bypassUnits = map normalizeUnit cfg.bypass.services;
 
   # Safe fallback for string interpolation during evaluation before assertions run
   physIface =
@@ -31,6 +40,11 @@
     ++ map normalizeIface cfg.extraTunnelInterfaces
     ++ map normalizeIface cfg.trustedInterfaces;
 
+  boolEnv = b:
+    if b
+    then "1"
+    else "0";
+
   commonEnv = {
     IFACE = cfg.interfaceName;
     PHYS_IFACE = physIface;
@@ -41,23 +55,20 @@
       if bypassActive
       then cfg.bypass.group
       else "";
-    BYPASS_SERVICES = concatStringsSep " " cfg.bypass.services;
-    SPLIT_DNS_ENABLED =
-      if splitDnsActive
-      then "1"
-      else "0";
+    BYPASS_UNITS = concatStringsSep " " bypassUnits;
+    BYPASS_SET = bypassSet;
+    SPLIT_DNS_ENABLED = boolEnv splitDnsActive;
     SPLIT_DNS_DOMAINS = concatStringsSep " " cfg.splitDns.localDomains;
-    TAILSCALE_ENABLED =
-      if tsActive
-      then "1"
-      else "0";
-    TAILSCALE_IFACE = cfg.tailscaleInterface;
+    TUNNEL_RESOLVER = boolEnv cfg.splitDns.useTunnelResolver;
+    TAILSCALE_ENABLED = boolEnv tsActive;
   };
 in {
   inherit
     wgFwmark
     bypassFwmark
     bypassGid
+    bypassSet
+    bypassUnits
     normalizeIface
     physIface
     tsActive

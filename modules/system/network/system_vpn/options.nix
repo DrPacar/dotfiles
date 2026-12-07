@@ -19,7 +19,7 @@ in {
       default = [];
       description = ''
         Additional WireGuard or virtual tunnel interface names permitted through the
-        killswitch and kept unmanaged by NetworkManager. Supports wildcards like 'veth-*'.
+        killswitch. Supports wildcards like 'veth-*' (the iptables form 'veth-+' is accepted).
       '';
     };
 
@@ -29,7 +29,7 @@ in {
       example = ["docker0" "podman0" "br-*" "virbr0"];
       description = ''
         Local virtual network interfaces (bridges, container networks) allowed for direct
-        local host communication through the killswitch and excluded from NetworkManager management.
+        local host communication through the killswitch.
       '';
     };
 
@@ -71,7 +71,11 @@ in {
         "192.168.0.0/16"
         "172.16.0.0/12"
       ];
-      description = "Local subnets permitted for direct communication without VPN.";
+      description = ''
+        Local subnets reachable directly on the physical interface, bypassing the VPN.
+        Keep these to networks you control: every host in them (including the router,
+        which forwards plain DNS) can be reached unencrypted.
+      '';
     };
 
     watchdog = {
@@ -98,6 +102,15 @@ in {
         default = 180;
         description = "Maximum allowed age in seconds since last handshake before triggering restart.";
       };
+
+      startupGraceSec = mkOption {
+        type = types.ints.positive;
+        default = 90;
+        description = ''
+          Seconds after the tunnel (re)started during which the watchdog does not probe it.
+          A fresh tunnel has no handshake yet; probing it would restart it again in a loop.
+        '';
+      };
     };
 
     bypass = {
@@ -122,15 +135,32 @@ in {
       services = mkOption {
         type = types.listOf types.str;
         default = [];
+        example = ["ntfy-sh" "nixos-upgrade"];
         description = ''
-          List of systemd service names (with or without .service suffix) that bypass the WireGuard
-          VPN and route directly through the physical ISP gateway. Services configured here are assigned
-          the bypass group as their primary GID, ensuring their sockets are marked and routed directly.
+          systemd services (with or without the .service suffix) whose outgoing connections
+          bypass the VPN and leave directly through the physical gateway. Matching is by
+          cgroup: a privileged first ExecCondition puts the unit's cgroup into an nftables
+          set before anything else runs (so oneshot units are covered too), and ExecStopPost
+          takes it out. Users, groups and DynamicUser stay untouched. Replies to incoming
+          connections still take the normal path.
         '';
       };
     };
 
     splitDns = {
+      useTunnelResolver = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Whether the tunnel's DNS servers (the DNS= line of the WireGuard config) become
+          the global resolver (~. on the tunnel link). Set to false when the host runs its
+          own resolver configured through networking.nameservers (e.g. AdGuard on 127.0.0.1);
+          the tunnel link then gets no DNS servers and that resolver answers everything.
+          Its upstream queries still follow the routing (tunnel or bypass), so DNS stays
+          fail-closed through the killswitch.
+        '';
+      };
+
       enable = mkOption {
         type = types.bool;
         default = true;

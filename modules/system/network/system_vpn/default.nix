@@ -4,15 +4,43 @@
   pkgs,
   ...
 }: let
-  inherit (lib) elem genAttrs hasPrefix mkDefault mkForce mkIf mkMerge mkOptionDefault optional removeSuffix toList;
+  inherit (lib) all any elem filter genAttrs hasInfix hasPrefix hasSuffix last mkBefore mkDefault mkForce mkIf mkMerge mkOptionDefault optional removeSuffix splitString stringLength toList;
   cfg = config.networking.systemVPN;
   vpn = import ./_lib.nix {inherit config lib;};
   inherit (import ../../server/_lib.nix) mkNotifyBin;
 
-  nmIface = iface: "interface-name:${vpn.normalizeIface iface}";
+  # An allowed-interface pattern that also matches the physical NIC would switch the killswitch off
+  matchesPhys = pattern:
+    if hasSuffix "*" pattern
+    then hasPrefix (removeSuffix "*" pattern) vpn.physIface
+    else pattern == vpn.physIface;
+
+  # A default route (or a few huge ranges such as 0.0.0.0/1 + 128.0.0.0/1) in
+  # lanSubnets would let all traffic leave unencrypted. Real LANs are at most
+  # 10.0.0.0/8 (IPv4) or fc00::/7 (IPv6 ULA).
+  prefixLength = subnet:
+    if hasInfix "/" subnet
+    then lib.toInt (last (splitString "/" subnet))
+    else null;
+  isTooBroad = subnet: let
+    len = prefixLength subnet;
+  in
+    len
+    != null
+    && (
+      if hasInfix ":" subnet
+      then len < 7
+      else len < 8
+    );
+
+  # A bypass entry that names no real service would create an empty unit instead
+  isDefinedService = unit: let
+    s = config.systemd.services.${removeSuffix ".service" unit};
+  in
+    s.script != "" || s.serviceConfig ? ExecStart;
 
   # ---------------------------------------------------------------------------
-  # Lifecycle & Dispatcher Scripts
+  # Lifecycle Scripts
   # ---------------------------------------------------------------------------
   postUpScript = pkgs.writeShellApplication {
     name = "system-vpn-post-up";
@@ -38,6 +66,31 @@
     text = builtins.readFile ./scripts/post-down.sh;
   };
 
+  bypassHookScript = pkgs.writeShellApplication {
+    name = "system-vpn-bypass-hook";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnused
+      nftables
+    ];
+    runtimeEnv = {
+      inherit (vpn.commonEnv) BYPASS_SET;
+    };
+    text = builtins.readFile ./scripts/bypass-hook.sh;
+  };
+
+  bypassSyncScript = pkgs.writeShellApplication {
+    name = "system-vpn-bypass-sync";
+    runtimeInputs = with pkgs; [
+      systemd
+      nftables
+    ];
+    runtimeEnv = {
+      inherit (vpn.commonEnv) BYPASS_UNITS BYPASS_SET;
+    };
+    text = builtins.readFile ./scripts/bypass-sync.sh;
+  };
+
   notifyBin = mkNotifyBin {
     inherit pkgs lib config;
     inherit (cfg.notifications) enable handler;
@@ -58,18 +111,10 @@
       IFACE = cfg.interfaceName;
       PING_TARGET = cfg.watchdog.pingTarget;
       MAX_AGE = toString cfg.watchdog.maxHandshakeAge;
+      GRACE_SEC = toString cfg.watchdog.startupGraceSec;
       NOTIFY_BIN = notifyBin;
     };
     text = builtins.readFile ./scripts/watchdog.sh;
-  };
-
-  nmDispatcherScript = pkgs.writeShellApplication {
-    name = "system-vpn-nm-dns";
-    runtimeInputs = [pkgs.systemd];
-    runtimeEnv = {
-      inherit (vpn.commonEnv) PHYS_IFACE SPLIT_DNS_ENABLED SPLIT_DNS_DOMAINS;
-    };
-    text = builtins.readFile ./scripts/nm-dispatcher.sh;
   };
 in {
   # Automatically isolate Split-DNS on the matching systemd-networkd physical interface
@@ -115,6 +160,32 @@ in {
         assertion = !cfg.splitDns.enable || (config.services.resolved.enable or false);
         message = "networking.systemVPN: 'splitDns.enable' requires 'services.resolved.enable = true' to prevent silent DNS leaks to the physical ISP router.";
       }
+      {
+        # The module manages routing and DNS on systemd-networkd / static hosts only;
+        # NetworkManager would rewrite DNS routing on the physical link behind its back.
+        assertion = !(config.networking.networkmanager.enable or false);
+        message = "networking.systemVPN: NetworkManager is not supported; use systemd-networkd or static networking on this host.";
+      }
+      {
+        assertion = stringLength cfg.interfaceName <= 15;
+        message = "networking.systemVPN: 'interfaceName' must be at most 15 characters (Linux interface name limit).";
+      }
+      {
+        assertion = !(any matchesPhys vpn.allowedInterfaces);
+        message = "networking.systemVPN: 'extraTunnelInterfaces' / 'trustedInterfaces' must not match the physical interface '${vpn.physIface}' (that would disable the killswitch).";
+      }
+      {
+        assertion = !(any isTooBroad cfg.lanSubnets);
+        message = "networking.systemVPN: 'lanSubnets' must not contain a default route or a range broader than /8 (IPv4) or /7 (IPv6); that would disable the killswitch for most of the internet.";
+      }
+      {
+        assertion = cfg.splitDns.useTunnelResolver || config.networking.nameservers != [];
+        message = "networking.systemVPN: 'splitDns.useTunnelResolver = false' requires a resolver in 'networking.nameservers' (e.g. a local AdGuard on 127.0.0.1).";
+      }
+      {
+        assertion = all isDefinedService vpn.bypassUnits;
+        message = "networking.systemVPN: 'bypass.services' contains a name that is not a defined systemd service: ${toString (filter (u: !(isDefinedService u)) vpn.bypassUnits)}.";
+      }
     ];
 
     # -------------------------------------------------------------------------
@@ -133,24 +204,6 @@ in {
     );
 
     # -------------------------------------------------------------------------
-    # NetworkManager Integration
-    # -------------------------------------------------------------------------
-    networking.networkmanager.unmanaged = map nmIface (
-      [cfg.interfaceName]
-      ++ optional vpn.tsActive cfg.tailscaleInterface
-      ++ cfg.extraTunnelInterfaces
-      ++ cfg.trustedInterfaces
-    );
-
-    # Prevent NetworkManager from restoring DefaultRoute=yes on physical NIC on DHCP renewal
-    networking.networkmanager.dispatcherScripts = mkIf (config.networking.networkmanager.enable or false) [
-      {
-        source = "${nmDispatcherScript}/bin/system-vpn-nm-dns";
-        type = "basic";
-      }
-    ];
-
-    # -------------------------------------------------------------------------
     # WireGuard Service, Lifecycle Hooks & Health Watchdog
     # -------------------------------------------------------------------------
     networking.wg-quick.interfaces.${cfg.interfaceName} = {
@@ -158,12 +211,31 @@ in {
     };
 
     systemd.services = mkMerge [
-      (mkIf (cfg.bypass.services != []) (
-        genAttrs (map (s: removeSuffix ".service" s) cfg.bypass.services) (_name: {
-          serviceConfig.Group = mkForce cfg.bypass.group;
-        })
-      ))
+      # Each bypass service puts its own cgroup into the nftables set before anything
+      # else runs (first ExecCondition) and takes it out again when it stops.
+      (genAttrs (map (removeSuffix ".service") vpn.bypassUnits) (_name: {
+        serviceConfig = {
+          ExecCondition = mkBefore ["+${bypassHookScript}/bin/system-vpn-bypass-hook add"];
+          ExecStopPost = ["+${bypassHookScript}/bin/system-vpn-bypass-hook del"];
+        };
+      }))
       {
+        # Reloading nftables recreates the table and empties the set; put the
+        # cgroups of bypass services that are already running back in.
+        system-vpn-bypass-sync = mkIf (vpn.bypassUnits != []) {
+          description = "Restore VPN bypass cgroups after nftables (re)loads";
+          wantedBy = ["nftables.service"];
+          after = ["nftables.service"];
+          partOf = ["nftables.service"];
+          unitConfig.ReloadPropagatedFrom = ["nftables.service"];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${bypassSyncScript}/bin/system-vpn-bypass-sync";
+            ExecReload = "${bypassSyncScript}/bin/system-vpn-bypass-sync";
+          };
+        };
+
         "wg-quick-${cfg.interfaceName}" = {
           requires = ["nftables.service"];
           wants = ["network-online.target"] ++ optional vpn.tsActive "tailscaled.service";
@@ -190,6 +262,7 @@ in {
           };
 
           unitConfig = {
+            # Never give up retrying; the watchdog reports a start loop instead
             StartLimitIntervalSec = mkForce 0;
           };
         };
@@ -199,6 +272,7 @@ in {
           serviceConfig = {
             Type = "oneshot";
             RuntimeDirectory = "system-vpn";
+            RuntimeDirectoryMode = "0700";
             RuntimeDirectoryPreserve = "yes";
             ExecStart = "${watchdogScript}/bin/system-vpn-watchdog";
           };
