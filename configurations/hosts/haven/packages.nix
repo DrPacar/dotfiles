@@ -27,6 +27,9 @@
     domain = "lukpac.dev";
     tailscaleDomain = "gute-court.ts.net";
 
+    # Switch to the CI-tested deploy branch on its own (modules/system/server/auto-deploy.nix)
+    autoDeploy.enable = true;
+
     # Ingress policy for DNS, HTTP(S), SSH and SMB: LAN + Tailnet only. Source
     # filtering keeps services private even with an accidental router port-forward
     # or once the ISP hands out global IPv6 prefixes on the LAN.
