@@ -273,11 +273,13 @@
       enable = true;
       repository = "/var/backup/restic";
       timerConfig = {
-        OnCalendar = "*-*-01/2 04:00:00"; # Every 2 days at 04:00
+        OnCalendar = "*-*-* 04:00:00";
         Persistent = true;
         RandomizedDelaySec = "15m";
       };
-      pruneOpts = ["--keep-last 1"];
+      # Retention: the module default for local repositories (7 daily, 4 weekly,
+      # 12 monthly, 1 yearly), so a file deleted or damaged by mistake can still be
+      # restored weeks later
       # Service state (Immich, Paperless, Vaultwarden, AdGuard, ntfy, Beszel, Uptime Kuma,
       # Arr backups and the PostgreSQL dump) is registered by the server modules
       # themselves via server.backup; only host-specific data is listed here.

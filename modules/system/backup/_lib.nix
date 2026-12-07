@@ -10,6 +10,16 @@
 
   sqliteDumpDir = "/var/backup/sqlite";
 
+  # Timestamp of the last successful backup; not secret, readable for health checks
+  statusFile = "/var/lib/backup-status/last-success";
+
+  # Group by host: restic's default (host + path list) starts a new group, never pruned
+  # again, whenever a service registers another path
+  groupByHost = opts:
+    opts
+    ++ lib.optionals (opts != [] && !(lib.any (lib.hasPrefix "--group-by") opts)) ["--group-by host"];
+  effectivePruneOpts = groupByHost cfg.client.pruneOpts;
+
   postgresActive =
     cfg.client.databases.postgresql.enable
     && (config.services.postgresql.enable or false);
@@ -64,6 +74,8 @@
   };
 in {
   inherit
+    statusFile
+    effectivePruneOpts
     sqliteDumpDir
     postgresActive
     sqliteActive

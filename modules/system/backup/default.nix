@@ -104,6 +104,44 @@ in {
       ${cfg.server.firewallInterface}.allowedTCPPorts = [cfg.server.port];
     };
 
+    # Daily alert when the last successful backup is too old (timer stopped, host was
+    # off, every run failing without an alert reaching anyone)
+    systemd.services.backup-staleness = mkIf cfg.client.enable {
+      description = "Alert when the last successful backup is older than ${toString cfg.client.maxAgeHours}h";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = pkgs.writeShellScript "backup-staleness" ''
+          set -euo pipefail
+          max=$((${toString cfg.client.maxAgeHours} * 3600))
+          now=$(${pkgs.coreutils}/bin/date +%s)
+          if [ -r ${bk.statusFile} ]; then
+            last=$(${pkgs.coreutils}/bin/cat ${bk.statusFile})
+            age=$((now - last))
+            [ "$age" -le "$max" ] && exit 0
+            msg="Backup (${config.networking.hostName}): last successful backup $((age / 3600))h ago (limit ${toString cfg.client.maxAgeHours}h)."
+          else
+            # No record yet: only alarming once the host has been up longer than the limit
+            uptime=$(${pkgs.coreutils}/bin/cut -d. -f1 /proc/uptime)
+            [ "$uptime" -le "$max" ] && exit 0
+            msg="Backup (${config.networking.hostName}): no successful backup recorded in ${toString cfg.client.maxAgeHours}h."
+          fi
+          echo "$msg" >&2
+          ${lib.optionalString (bk.notifyBin != "") ''${bk.notifyBin} "$msg" "rotating_light" || true''}
+          exit 1
+        '';
+      };
+    };
+
+    systemd.timers.backup-staleness = mkIf cfg.client.enable {
+      description = "Daily check that backups are still being made";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnCalendar = "*-*-* 12:00:00";
+        Persistent = true;
+        RandomizedDelaySec = "15m";
+      };
+    };
+
     systemd.tmpfiles.rules =
       lib.optionals cfg.server.enable [
         "d ${cfg.server.dataDir} 0750 restic restic -"
@@ -149,7 +187,11 @@ in {
         exclude =
           cfg.client.exclude
           ++ lib.optional (cfg.client.repository != null && hasPrefix "/" cfg.client.repository) cfg.client.repository;
-        inherit (cfg.client) timerConfig initialize inhibitsSleep pruneOpts;
+        inherit (cfg.client) timerConfig initialize inhibitsSleep;
+        pruneOpts = bk.effectivePruneOpts;
+        # Runs after backup and prune
+        runCheck = cfg.client.check.enable;
+        checkOpts = lib.optional (cfg.client.check.readDataSubset != null) "--read-data-subset=${cfg.client.check.readDataSubset}";
         extraBackupArgs =
           (optional cfg.client.oneFileSystem "--one-file-system")
           ++ cfg.client.extraBackupArgs;
@@ -170,6 +212,12 @@ in {
         {
           Nice = 10;
           IOSchedulingClass = "idle";
+          # Only reached when backup, prune and check all succeeded
+          ExecStartPost = pkgs.writeShellScript "backup-record-success" ''
+            ${pkgs.coreutils}/bin/mkdir -p ${dirOf bk.statusFile}
+            ${pkgs.coreutils}/bin/date +%s > ${bk.statusFile}.tmp
+            ${pkgs.coreutils}/bin/mv -f ${bk.statusFile}.tmp ${bk.statusFile}
+          '';
         }
         // lib.optionalAttrs cfg.client.resources.enable {
           CPUWeight = cfg.client.resources.cpuWeight;

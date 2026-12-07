@@ -6,6 +6,7 @@
 }: let
   inherit (lib) mkIf mkOption types;
   cfg = config.backup;
+  bk = import ./_lib.nix {inherit config lib pkgs;};
 
   backupCli = pkgs.writeShellApplication {
     name = "backup";
@@ -35,7 +36,9 @@
         then cfg.client.repository
         else ""
       }}"
-      export RESTIC_CLIENT_PRUNE_OPTS="''${RESTIC_CLIENT_PRUNE_OPTS:-${lib.concatStringsSep " " cfg.client.pruneOpts}}"
+      export RESTIC_CLIENT_PRUNE_OPTS="''${RESTIC_CLIENT_PRUNE_OPTS:-${lib.concatStringsSep " " bk.effectivePruneOpts}}"
+      export BACKUP_STATUS_FILE="${bk.statusFile}"
+      export BACKUP_MAX_AGE_HOURS="${toString cfg.client.maxAgeHours}"
       export RESTIC_PASSWORD_FILE="''${RESTIC_PASSWORD_FILE:-${cfg.passwordFile}}"
       export RESTIC_KEEP_DAILY="''${RESTIC_KEEP_DAILY:-${toString cfg.server.prune.keepDaily}}"
       export RESTIC_KEEP_WEEKLY="''${RESTIC_KEEP_WEEKLY:-${toString cfg.server.prune.keepWeekly}}"

@@ -196,6 +196,7 @@ prune)
 				--keep-weekly "$KEEP_WEEKLY" \
 				--keep-monthly "$KEEP_MONTHLY" \
 				--keep-yearly "$KEEP_YEARLY" \
+				--group-by host \
 				--prune; then
 				ERRORS=$((ERRORS + 1))
 			fi
@@ -264,6 +265,17 @@ health)
 		if systemctl is-failed --quiet restic-backups-central.service; then
 			echo "[FAIL] restic-backups-central.service failed on last run" >&2
 			exit 1
+		fi
+		# Backups that silently stopped running never fail a unit; their age shows it
+		if [ -r "${BACKUP_STATUS_FILE:-}" ]; then
+			last=$(cat "$BACKUP_STATUS_FILE")
+			age_h=$((($(date +%s) - last) / 3600))
+			if [ "$age_h" -gt "${BACKUP_MAX_AGE_HOURS:-48}" ]; then
+				echo "[FAIL] Last successful backup was ${age_h}h ago (limit ${BACKUP_MAX_AGE_HOURS:-48}h)" >&2
+				exit 1
+			fi
+		else
+			echo "[WARN] No successful backup recorded yet (${BACKUP_STATUS_FILE:-status file unset})"
 		fi
 		if [ "$(id -u)" -eq 0 ] && [ -n "${RESTIC_LOCAL_REPO:-}" ]; then
 			if [ ! -f "${RESTIC_LOCAL_REPO}/config" ]; then

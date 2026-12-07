@@ -217,6 +217,32 @@ in {
           Retention pruning flags passed to services.restic.backups.central.
           Defaults to [] when using a Restic REST server (server handles pruning to protect append-only repos),
           and applies standard retention (7d/4w/12m/1y) automatically for local repositories.
+          Snapshots are always grouped by host ('--group-by host' is added unless set): restic's
+          default grouping by path list would start a new, never-pruned group whenever a path is added.
+        '';
+      };
+
+      check = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Run 'restic check' after every backup and prune, so a damaged repository is noticed before a restore needs it.";
+        };
+        readDataSubset = mkOption {
+          type = types.nullOr types.str;
+          default = "5%";
+          example = "10%";
+          description = "Share of pack data re-read and verified on each check (null checks only the index and metadata).";
+        };
+      };
+
+      maxAgeHours = mkOption {
+        type = types.ints.positive;
+        default = 48;
+        description = ''
+          Hours after the last successful backup at which 'backup health' fails and a
+          daily alert fires. Catches backups that silently stopped running, which an
+          OnFailure alert cannot see.
         '';
       };
 
