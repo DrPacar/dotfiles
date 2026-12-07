@@ -41,10 +41,9 @@ in {
     shellWrapperName = "y";
     enableFishIntegration = true;
 
+    # GUI helpers (clipboard, drag and drop, notifications, mpv) come from
+    # the workstation module.
     extraPackages = with pkgs; [
-      wl-clipboard # Wayland clipboard integration
-      ripdrag # Wayland drag and drop
-      libnotify # Desktop notifications (notify-send)
       _7zz # 7z and archive handling
       zip # Zip compression
       unzip # Zip extraction
@@ -52,7 +51,6 @@ in {
       imagemagick # SVG & image conversions
       chafa # Character-art image preview fallback
       jq # JSON format previews
-      mpv # Video and audio player
       udisks2 # Mount manager daemon client
       util-linux # lsblk and eject for mount manager
       ripgrep # Content search (yafg)

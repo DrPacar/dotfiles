@@ -9,25 +9,15 @@
     withRuby = false;
     withPython3 = false;
 
+    # Kept small so headless hosts stay lean; the workstation module adds
+    # language servers, formatters and all treesitter grammars.
     extraPackages = with pkgs; [
-      # Clipboard & Search
-      wl-clipboard
       ripgrep
       fd
       fzf
 
-      # Language Servers (LSPs)
       nil
-      tinymist
-      texlab
-      lua-language-server
-      jdt-language-server
-
-      # Formatters
       alejandra
-      stylua
-      typstyle
-      google-java-format
     ];
 
     plugins = with pkgs.vimPlugins; [
@@ -43,7 +33,23 @@
       yazi-nvim
 
       # Treesitter Syntax Highlighting & Sticky Headers
-      nvim-treesitter.withAllGrammars
+      (nvim-treesitter.withPlugins (g:
+        with g; [
+          bash
+          diff
+          fish
+          git_rebase
+          gitcommit
+          json
+          lua
+          markdown
+          markdown_inline
+          nix
+          toml
+          vim
+          vimdoc
+          yaml
+        ]))
       nvim-treesitter-context
 
       # Git Integration
@@ -53,10 +59,6 @@
       nvim-lspconfig
       blink-cmp
       conform-nvim
-
-      # Document Tools
-      typst-vim
-      vimtex
     ];
 
     initLua = ''

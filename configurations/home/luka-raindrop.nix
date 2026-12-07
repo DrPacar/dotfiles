@@ -6,6 +6,7 @@
   imports = lib.concatMap mod [
     # shell
     "base"
+    "workstation"
     "terminals/ghostty"
     "dev"
     "ai"
