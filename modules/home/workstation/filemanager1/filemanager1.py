@@ -17,7 +17,7 @@ from dbus_fast.service import ServiceInterface, method
 
 BUS_NAME = "org.freedesktop.FileManager1"
 OBJECT_PATH = "/org/freedesktop/FileManager1"
-TERMINAL = ["ghostty", "--class=org.yazi.yazi", "-e", "yazi"]
+TERMINAL = ["ghostty", "+new-window", "-e", "yazi"]
 
 
 def to_paths(uris: list[str]) -> list[str]:

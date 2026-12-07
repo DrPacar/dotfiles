@@ -205,7 +205,7 @@ in {
   xdg.desktopEntries.yazi-ghostty = {
     name = "Yazi";
     genericName = "File Manager";
-    exec = "ghostty --class=org.yazi.yazi -e yazi %f";
+    exec = "ghostty +new-window -e yazi %f";
     icon = "system-file-manager";
     terminal = false;
     noDisplay = true;
