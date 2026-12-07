@@ -118,6 +118,9 @@ in {
 
     security.polkit.enable = true;
     services.gnome.gnome-keyring.enable = true;
+    # SSH keys go through the Home Manager ssh-agent (SSH_AUTH_SOCK points
+    # there); the keyring's agent would only run alongside it unused.
+    services.gnome.gcr-ssh-agent.enable = false;
     services.upower.enable = true;
   };
 }
