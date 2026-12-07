@@ -41,13 +41,14 @@
             type = lib.types.str;
             default = "root";
           };
+          # Same root-only default as modules/system/sops.nix
           group = lib.mkOption {
             type = lib.types.str;
-            default = "wheel";
+            default = "root";
           };
           mode = lib.mkOption {
             type = lib.types.str;
-            default = "0440";
+            default = "0400";
           };
         };
       }));

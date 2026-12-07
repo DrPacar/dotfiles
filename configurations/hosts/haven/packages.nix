@@ -322,11 +322,4 @@
     # whose upstream queries still go through the tunnel
     splitDns.useTunnelResolver = false;
   };
-
-  # The tunnel's private key: only wg-quick (root) reads it, not the whole wheel group
-  sops.secrets.system_wireguard_conf = {
-    owner = "root";
-    group = "root";
-    mode = "0400";
-  };
 }

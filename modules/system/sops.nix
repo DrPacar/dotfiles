@@ -37,8 +37,11 @@
     inherit name;
     value = {
       sopsFile = file;
-      group = lib.mkDefault "wheel";
-      mode = lib.mkDefault "0440";
+      # Root-only unless a module grants a service user or group access; a wheel
+      # default would let every process of the admin user read every secret
+      owner = lib.mkDefault "root";
+      group = lib.mkDefault "root";
+      mode = lib.mkDefault "0400";
     };
   };
 
