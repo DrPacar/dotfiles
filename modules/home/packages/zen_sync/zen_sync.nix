@@ -1,7 +1,10 @@
 {pkgs, ...}: let
-  zenSync = pkgs.writeShellScriptBin "zen-sync" (builtins.readFile ./zen_sync.sh);
+  zenSync = pkgs.writeShellApplication {
+    name = "zen-sync";
+    # nh, sudo, systemctl and zen-beta come from the system profile.
+    runtimeInputs = with pkgs; [coreutils findutils gnused];
+    text = builtins.readFile ./zen_sync.sh;
+  };
 in {
-  home.packages = [
-    zenSync
-  ];
+  home.packages = [zenSync];
 }
