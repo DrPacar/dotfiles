@@ -29,6 +29,9 @@ in {
   wayland.windowManager.hyprland = {
     enable = true;
     package = null; # Use system package from NixOS module
+    # Portals and their routing come from the NixOS module; a second,
+    # unconfigured portal setup here only triggered a warning.
+    portalPackage = null;
     configType = "lua";
 
     settings = {
