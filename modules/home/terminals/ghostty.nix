@@ -58,6 +58,14 @@
     };
   };
 
+  # Default terminal for desktop entries with Terminal=true (nvim for text
+  # files, etc.). Without it GLib picks the first terminal it knows, such
+  # as GNOME Console or xterm.
+  xdg.terminal-exec = {
+    enable = true;
+    settings.default = ["com.mitchellh.ghostty.desktop"];
+  };
+
   # Start the instance with the session instead of on the first window
   xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source = "${config.programs.ghostty.package}/share/systemd/user/app-com.mitchellh.ghostty.service";
 }
