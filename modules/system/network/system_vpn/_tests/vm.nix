@@ -114,7 +114,9 @@
   # Assertions: insecure or broken configurations must not evaluate
   # ---------------------------------------------------------------------------
   failedVpnAssertions = extra: let
-    evaluated = import "${pkgs.path}/nixos/lib/eval-config.nix" {
+    # Path arithmetic, not string interpolation: with lazily fetched inputs (Nix 2.36+)
+    # an interpolated store path is not valid until something copies it to the store
+    evaluated = import (pkgs.path + "/nixos/lib/eval-config.nix") {
       system = "x86_64-linux";
       modules =
         mod "network"
