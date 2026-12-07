@@ -18,6 +18,7 @@
     "backup"
 
     # gui
+    "desktop"
     "hyprland"
     "greeter"
   ];

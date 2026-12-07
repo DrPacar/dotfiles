@@ -1,8 +1,4 @@
-{
-  pkgs,
-  lib,
-  ...
-}: {
+{pkgs, ...}: {
   imports = [
     ./hardware-configuration.nix
     ./disk.nix
@@ -38,13 +34,6 @@
     };
     wait-online.extraArgs = ["--interface=eno1"];
   };
-
-  # Headless server: disable desktop / audio services from base-system.nix
-  services.pipewire.enable = lib.mkForce false;
-  security.rtkit.enable = lib.mkForce false;
-  services.printing.enable = lib.mkForce false;
-  services.flatpak.enable = lib.mkForce false;
-  xdg.portal.enable = lib.mkForce false;
 
   # Power efficiency & hardware power saving
   powerManagement = {

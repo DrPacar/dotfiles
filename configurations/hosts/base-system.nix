@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{
   imports = [
     ./custom-values.nix
   ];
@@ -44,34 +44,10 @@
     keyMap = "de";
   };
 
-  services.flatpak.enable = true;
-  services.udisks2.enable = true;
-
-  # Enable Nix dynamic linker (needed by Jetbrains)
-  programs.nix-ld.enable = true;
-
-  services.printing = {
-    enable = true;
-    drivers = with pkgs; [
-      brlaser
-      gutenprint
-    ];
-  };
-
-  # Enable Avahi for network discovery
+  # mDNS on every host: haven publishes haven.local, the desktops resolve it
   services.avahi = {
     enable = true;
     nssmdns4 = true;
     openFirewall = true;
   };
-
-  # Audio
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
-  };
-
-  hardware.graphics.enable = true;
 }
