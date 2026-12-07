@@ -89,13 +89,38 @@ in {
             description = "Local Linux group name for CIFS gid mapping. When null, uses the configured user's primary group.";
           };
 
+          username = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "alice";
+            description = "SMB account to log in with; used together with passwordSecret.";
+          };
+
+          passwordSecret = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "smb_data_password";
+            description = ''
+              Name of the sops secret holding the SMB password. A root-only credentials
+              file is rendered from it for mount.cifs, so the password never appears in
+              the mount options or the Nix store.
+            '';
+          };
+
           credentialsFile = mkOption {
             type = types.nullOr types.str;
             default = null;
             description = ''
-              Filesystem path (string, not a Nix store path literal) to a CIFS credentials file.
-              Uses guest authentication when null.
+              Filesystem path (string, not a Nix store path literal) to a ready CIFS credentials
+              file, as an alternative to username + passwordSecret. Guest authentication is used
+              only when neither is set.
             '';
+          };
+
+          encrypt = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Require SMB3 encryption ('seal'); a server that cannot encrypt is refused instead of silently falling back.";
           };
 
           smbVersion = mkOption {

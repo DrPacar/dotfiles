@@ -17,6 +17,9 @@
     enable = true;
     entries.data = {
       host = "100.64.0.1";
+      # Login from sops; the credentials file is root-only, the transport encrypted
+      username = "luka";
+      passwordSecret = "smb_data_password";
       symlink = {
         enable = true;
         path = "/home/luka/haven/data";

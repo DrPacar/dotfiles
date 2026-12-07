@@ -9,6 +9,46 @@
   sCfg = cfg.samba;
   sb = import ./_lib.nix {inherit config lib pkgs;};
 
+  # Keeps Samba's account database in line with server.samba.users
+  usersSyncScript = pkgs.writeShellApplication {
+    name = "samba-users-sync";
+    runtimeInputs = [config.services.samba.package pkgs.coreutils pkgs.gawk];
+    text = ''
+      declare -A wanted=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: u: "[${lib.escapeShellArg n}]=${lib.escapeShellArg u.passwordFile}") sCfg.users)})
+
+      existing=$(pdbedit -L 2>/dev/null | awk -F: '{print $1}')
+
+      for user in "''${!wanted[@]}"; do
+        file="''${wanted[$user]}"
+        if [ ! -r "$file" ]; then
+          echo "ERROR: [samba-users] password file for '$user' is not readable: $file" >&2
+          exit 1
+        fi
+        password=$(head -n1 "$file" | tr -d '\r\n')
+        if [ -z "$password" ]; then
+          echo "ERROR: [samba-users] password file for '$user' is empty" >&2
+          exit 1
+        fi
+        if grep -qxF "$user" <<<"$existing"; then
+          printf '%s\n%s\n' "$password" "$password" | smbpasswd -s "$user" >/dev/null
+          echo "Updated Samba password for $user"
+        else
+          printf '%s\n%s\n' "$password" "$password" | smbpasswd -s -a "$user" >/dev/null
+          echo "Added Samba user $user"
+        fi
+      done
+
+      # Accounts no longer configured lose access
+      while read -r user; do
+        [ -n "$user" ] || continue
+        if [ -z "''${wanted[$user]+set}" ]; then
+          pdbedit -x -u "$user" >/dev/null
+          echo "Removed Samba user $user"
+        fi
+      done <<<"$existing"
+    '';
+  };
+
   shareToSamba = _name: shareCfg:
     {
       inherit (shareCfg) path comment;
@@ -51,6 +91,13 @@
           then "bad user"
           else "never";
         "guest account" = "nobody";
+
+        # Transport protection: encryption, and signing wherever no guest needs to get in
+        "server smb encrypt" = sCfg.encryption;
+        "server signing" =
+          if sCfg.guestAccess
+          then "auto"
+          else "mandatory";
 
         # macOS and modern client enhancements
         "ea support" = "yes";
@@ -112,6 +159,23 @@ in {
       {
         assertion = sCfg.wsddInterface == null || sb.externalInterfaces == [] || builtins.elem sCfg.wsddInterface sb.externalInterfaces;
         message = "server.samba: 'wsddInterface' must be included in 'interfaces' when 'interfaces' is non-empty.";
+      }
+      {
+        assertion = !(sCfg.guestAccess && sCfg.encryption == "required");
+        message = "server.samba: guest sessions cannot encrypt; 'encryption = \"required\"' needs 'guestAccess = false'.";
+      }
+      {
+        assertion = lib.all (u: config.users.users ? ${u}) (lib.attrNames sCfg.users);
+        message = "server.samba.users: every Samba user must be an existing Unix user.";
+      }
+      {
+        assertion = lib.all (u: !(lib.hasPrefix builtins.storeDir u.passwordFile)) (lib.attrValues sCfg.users);
+        message = "server.samba.users: 'passwordFile' must not point into the Nix store.";
+      }
+      {
+        # Without guests, a share nobody can log in to is a misconfiguration
+        assertion = sCfg.guestAccess || sCfg.shares == {} || sCfg.users != {};
+        message = "server.samba: shares without guest access need at least one entry in 'server.samba.users'.";
       }
     ];
 
@@ -183,6 +247,20 @@ in {
     };
 
     systemd.services = lib.mkMerge [
+      # Samba accounts are created and updated before smbd accepts connections
+      (mkIf (sCfg.users != {}) {
+        samba-users = {
+          description = "Sync Samba accounts with server.samba.users";
+          wantedBy = ["samba-smbd.service"];
+          before = ["samba-smbd.service"];
+          after = ["systemd-tmpfiles-setup.service"];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.getExe usersSyncScript;
+          };
+        };
+      })
       (mkIf (sCfg.resources.enable && sCfg.wsdd) {
         samba-wsdd.serviceConfig = {
           Slice = "system-samba.slice";

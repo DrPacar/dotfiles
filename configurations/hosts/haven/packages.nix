@@ -95,11 +95,13 @@
       interfaces = ["lo" "eno1" "tailscale0"];
       hostsAllow = ["127." "192.168.0." "100.64.0.0/10"];
       wsddInterface = "eno1";
+      # Login required (no guests), SMB3 encryption and signing mandatory
+      users.luka.passwordFile = config.sops.secrets.smb_data_password.path;
       shares.data = {
         path = "/data";
         comment = "Data Storage";
         readOnly = false;
-        guestOk = true;
+        validUsers = ["luka"];
         forceUser = "luka";
         forceGroup = "users";
       };
@@ -265,6 +267,9 @@
       };
     };
   };
+
+  # A new Samba password takes effect without a reboot
+  sops.secrets.smb_data_password.restartUnits = ["samba-users.service"];
 
   # Encrypted backups of haven server services into local repository (/var/backup/restic)
   backup = {

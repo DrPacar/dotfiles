@@ -77,8 +77,37 @@ in {
 
     guestAccess = mkOption {
       type = types.bool;
-      default = true;
-      description = "Whether to globally permit guest access for shares where guestOk is true.";
+      default = false;
+      description = ''
+        Whether to globally permit guest access for shares where guestOk is true.
+        Guest sessions are neither signed nor encrypted and need no password, so every
+        device in the allowed networks gets the share's full access.
+      '';
+    };
+
+    encryption = mkOption {
+      type = types.enum ["required" "desired" "off"];
+      default = "required";
+      description = ''
+        SMB3 transport encryption ('server smb encrypt'). "required" refuses clients that
+        do not encrypt; guest sessions cannot encrypt, so it needs guestAccess = false.
+      '';
+    };
+
+    users = mkOption {
+      type = types.attrsOf (types.submodule {
+        options.passwordFile = mkOption {
+          type = types.str;
+          description = "Runtime path (not a Nix store path) to a file holding the user's Samba password.";
+        };
+      });
+      default = {};
+      example = lib.literalExpression ''{ alice.passwordFile = config.sops.secrets.smb_password.path; }'';
+      description = ''
+        Samba accounts, kept in sync before smbd starts: missing ones are added, passwords
+        updated, and accounts no longer listed here removed. Each name must be an
+        existing Unix user.
+      '';
     };
 
     minProtocol = mkOption {
@@ -186,7 +215,7 @@ in {
 
           guestOk = mkOption {
             type = types.bool;
-            default = true;
+            default = false;
             description = "Whether guests are allowed to access this specific share (requires guestAccess = true).";
           };
 

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }: let
@@ -8,7 +9,8 @@
   cfg = config.networking.shares;
   shares = import ./_lib.nix {inherit config lib;};
 
-  mkCifsOptions = entry: let
+  mkCifsOptions = name: entry: let
+    credentialsFile = shares.resolveCredentialsFile name entry;
     sambaSameHost =
       (config.services.samba.enable or false)
       && entry.host != null
@@ -35,11 +37,12 @@
       )
       # 4. Authentication
       (
-        if entry.credentialsFile != null
-        then "credentials=${entry.credentialsFile}"
+        if credentialsFile != null
+        then "credentials=${credentialsFile}"
         else "guest"
       )
     ]
+    ++ lib.optional entry.encrypt "seal"
     ++ lib.optional (entry.idleTimeout > 0) "x-systemd.idle-timeout=${toString entry.idleTimeout}"
     ++ lib.optional entry.softMount "soft"
     ++ lib.optional sambaSameHost "x-systemd.after=samba-smbd.service"
@@ -47,11 +50,11 @@
 
   remoteFileSystems =
     lib.mapAttrs' (
-      _name: entry:
+      name: entry:
         lib.nameValuePair entry.mountPoint {
           device = "//${entry.host}/${entry.shareName}";
           fsType = "cifs";
-          options = mkCifsOptions entry;
+          options = mkCifsOptions name entry;
         }
     )
     shares.remoteEntries;
@@ -85,7 +88,8 @@
         linkPath = shares.resolveSymlinkPath entry;
         targetPath = shares.resolveTargetPath entry;
       in
-        lib.optional (linkPath != null) "L+ ${linkPath} - - - - ${targetPath}"
+        # "L", not "L+": never replace a real directory (and its contents) at the link path
+        lib.optional (linkPath != null) "L ${linkPath} - - - - ${targetPath}"
     )
     (lib.attrValues shares.enabledEntries);
 
@@ -110,6 +114,23 @@
           message = "networking.shares.entries.${name}: 'mountPoint' must be an absolute path.";
         }
         {
+          assertion = (entry.username == null) == (entry.passwordSecret == null);
+          message = "networking.shares.entries.${name}: set 'username' and 'passwordSecret' together.";
+        }
+        {
+          assertion = !(shares.hasSecretAuth entry && entry.credentialsFile != null);
+          message = "networking.shares.entries.${name}: use either 'passwordSecret' or 'credentialsFile', not both.";
+        }
+        {
+          assertion = !(shares.hasSecretAuth entry) || (config.sops.secrets or {}) ? ${toString entry.passwordSecret};
+          message = "networking.shares.entries.${name}: sops secret '${toString entry.passwordSecret}' is not defined.";
+        }
+        {
+          # Guest sessions cannot encrypt, so 'encrypt' needs a login
+          assertion = local || !entry.encrypt || shares.hasSecretAuth entry || entry.credentialsFile != null;
+          message = "networking.shares.entries.${name}: 'encrypt' needs credentials (guest sessions cannot encrypt); set username + passwordSecret or encrypt = false.";
+        }
+        {
           assertion = entry.credentialsFile == null || !(hasPrefix builtins.storeDir entry.credentialsFile);
           message = "networking.shares.entries.${name}: 'credentialsFile' must not point to a path inside the Nix store (secrets would be world-readable).";
         }
@@ -130,25 +151,38 @@
     shares.enabledEntries
   );
 in {
-  config = mkIf cfg.enable {
-    assertions =
-      entryAssertions
-      ++ [
-        {
-          assertion = builtins.length remoteMountPoints == builtins.length (unique remoteMountPoints);
-          message = "networking.shares: duplicate mountPoint configured across enabled remote share entries.";
-        }
-        {
-          assertion = builtins.length symlinkPaths == builtins.length (unique symlinkPaths);
-          message = "networking.shares: duplicate symlink.path configured across enabled share entries.";
-        }
-      ];
+  config = mkIf cfg.enable ({
+      assertions =
+        entryAssertions
+        ++ [
+          {
+            assertion = builtins.length remoteMountPoints == builtins.length (unique remoteMountPoints);
+            message = "networking.shares: duplicate mountPoint configured across enabled remote share entries.";
+          }
+          {
+            assertion = builtins.length symlinkPaths == builtins.length (unique symlinkPaths);
+            message = "networking.shares: duplicate symlink.path configured across enabled share entries.";
+          }
+        ];
 
-    # Install cifs-utils only when remote CIFS mounts are actually configured
-    environment.systemPackages = lib.mkIf (shares.remoteEntries != {}) [pkgs.cifs-utils];
+      # Install cifs-utils only when remote CIFS mounts are actually configured
+      environment.systemPackages = lib.mkIf (shares.remoteEntries != {}) [pkgs.cifs-utils];
 
-    fileSystems = remoteFileSystems;
+      fileSystems = remoteFileSystems;
 
-    systemd.tmpfiles.rules = mountPointRules ++ symlinkParentRules ++ symlinkRules;
-  };
+      systemd.tmpfiles.rules = mountPointRules ++ symlinkParentRules ++ symlinkRules;
+    }
+    # Root-only credentials files for mount.cifs (sops default ownership: root, 0400);
+    # only on hosts that import sops
+    // lib.optionalAttrs (options ? sops) {
+      sops.templates = lib.mapAttrs' (
+        name: entry:
+          lib.nameValuePair (shares.credentialsTemplateName name) {
+            content = ''
+              username=${entry.username}
+              password=${config.sops.placeholder.${entry.passwordSecret}}
+            '';
+          }
+      ) (lib.filterAttrs (_: shares.hasSecretAuth) shares.remoteEntries);
+    });
 }

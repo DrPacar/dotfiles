@@ -23,6 +23,7 @@
     services_password = "Test-Password-1234";
     email = "admin@example.test";
     ntfy_publish_token = "tk_supervisortesttoken0000000000";
+    smb_data_password = "Smb-Test-Password-5678";
   };
 
   # Minimal stand-in for sops-nix: same option surface the modules use, secrets
@@ -88,7 +89,7 @@ in
 
     nodes = {
       lan = {pkgs, ...}: {
-        environment.systemPackages = with pkgs; [curl dnsutils netcat-openbsd];
+        environment.systemPackages = with pkgs; [curl dnsutils netcat-openbsd samba];
       };
 
       outsider = {pkgs, ...}: {
@@ -178,10 +179,8 @@ in
 
           samba = {
             enable = true;
-            shares.data = {
-              path = "/srv/data";
-              guestOk = true;
-            };
+            users.luka.passwordFile = config.sops.secrets.smb_data_password.path;
+            shares.data.path = "/srv/data";
           };
 
           immich = {
@@ -447,6 +446,24 @@ in
           outsider.fail("dig +short +time=2 +tries=1 @${outsideIp} supervisor-probe.adguard.internal | grep -q .")
           outsider.fail("nc -z -w 3 ${outsideIp} 22")
           outsider.fail("nc -z -w 3 ${outsideIp} 445")
+
+      with subtest("samba: login required, encryption enforced, accounts synced"):
+          smb = "smbclient //${lanIp}/data -m SMB3"
+          login = "-U 'luka%${secrets.smb_data_password}'"
+          server.succeed("pdbedit -L | grep -q '^luka:'")
+          # Guests and wrong passwords are refused
+          lan.fail(f"{smb} -N -c ls")
+          lan.fail(f"{smb} -U 'luka%wrong-password' -c ls")
+          # The right login works and can write
+          lan.succeed(f"{smb} {login} --client-protection=encrypt -c 'put /etc/hostname smb-probe; ls smb-probe'")
+          server.succeed("test -f /srv/data/smb-probe && stat -c %U /srv/data/smb-probe | grep -qx luka")
+          # A client that cannot encrypt (SMB 2.1 has no encryption) is turned away;
+          # SMB3 clients must encrypt once the server requires it, so they always do
+          lan.fail(f"smbclient //${lanIp}/data -m SMB2_10 {login} -c ls")
+          # A new password reaches Samba through the sync unit, the old one stops working
+          server.succeed("echo -n 'Rotated-Password-9' > /run/secrets/smb_data_password && systemctl restart samba-users.service")
+          lan.fail(f"{smb} {login} -c ls")
+          lan.succeed(f"{smb} -U 'luka%Rotated-Password-9' --client-protection=encrypt -c ls")
 
       with subtest("nothing ended up failed"):
           server.succeed("systemctl start server-supervisor.timer")

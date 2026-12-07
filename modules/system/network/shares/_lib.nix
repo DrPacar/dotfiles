@@ -22,6 +22,14 @@
 
   resolveUserAttr = entry: config.users.users.${entry.user} or {};
 
+  # sops template rendered from username + passwordSecret
+  credentialsTemplateName = name: "cifs-${name}-credentials";
+  hasSecretAuth = entry: entry.passwordSecret != null;
+  resolveCredentialsFile = name: entry:
+    if hasSecretAuth entry
+    then config.sops.templates.${credentialsTemplateName name}.path
+    else entry.credentialsFile;
+
   resolveUid = entry: let
     userObj = resolveUserAttr entry;
     uid = userObj.uid or null;
@@ -78,15 +86,19 @@
     authMode =
       if local
       then "local"
-      else if entry.credentialsFile != null
+      else if hasSecretAuth entry || entry.credentialsFile != null
       then "credentials"
       else "guest";
+    inherit (entry) encrypt;
   };
 
   manifestList = mapAttrsToList entryToManifest enabledEntries;
   manifestJson = builtins.toJSON manifestList;
 in {
   inherit
+    credentialsTemplateName
+    hasSecretAuth
+    resolveCredentialsFile
     enabledEntries
     remoteEntries
     isLocalEntry
