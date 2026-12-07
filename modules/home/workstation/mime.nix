@@ -36,7 +36,7 @@
   apps = {
     browser = "zen-beta.desktop";
     urlHandler = "url-handler.desktop";
-    fileManager = "org.gnome.Nautilus.desktop";
+    fileManager = "yazi-ghostty.desktop";
     office = "onlyoffice-desktopeditors.desktop";
     textEditor = "nvim.desktop";
     pdfViewer = "org.pwmt.zathura.desktop";
@@ -201,6 +201,18 @@
     "x-scheme-handler/spotify" = apps.spotify;
   };
 in {
+  # Opens directories (and reveals files) in yazi inside Ghostty.
+  xdg.desktopEntries.yazi-ghostty = {
+    name = "Yazi";
+    genericName = "File Manager";
+    exec = "ghostty --class=org.yazi.yazi -e yazi %f";
+    icon = "system-file-manager";
+    terminal = false;
+    noDisplay = true;
+    categories = ["System" "FileManager"];
+    mimeType = directoryMimes;
+  };
+
   xdg.desktopEntries.url-handler = {
     name = "URL Handler";
     genericName = "Web URL Dispatcher";
