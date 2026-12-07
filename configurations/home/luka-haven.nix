@@ -6,7 +6,6 @@
   imports = lib.concatMap mod [
     # shell & CLI
     "base"
-    "dev"
     "ai"
   ];
 
