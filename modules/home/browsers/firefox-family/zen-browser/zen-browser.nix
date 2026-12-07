@@ -1,8 +1,4 @@
-{
-  inputs,
-  pkgs,
-  ...
-}: let
+{inputs, ...}: let
   zenSettings = import ./_settings.nix;
   extensions = import ../_extensions.nix {
     exclude = ["{3c078156-979c-498b-8990-85f7987dd929}"]; # Excludes Sidebery
@@ -11,11 +7,6 @@
   bookmarkSettings = import ../_bookmarks.nix;
 in {
   imports = [inputs.zen-browser.homeModules.beta];
-  home.packages = with pkgs; [
-    jq
-    lz4
-    lsof
-  ];
 
   programs.zen-browser = {
     enable = true;
@@ -52,14 +43,14 @@ in {
           icon = "fingerprint";
           id = 1;
         };
-        "Work" = {
-          color = "turquoise";
-          icon = "briefcase";
-          id = 2;
-        };
         "Education" = {
           color = "purple";
           icon = "circle";
+          id = 2;
+        };
+        "Work" = {
+          color = "turquoise";
+          icon = "briefcase";
           id = 3;
         };
         "Chess" = {
@@ -126,31 +117,31 @@ in {
       pins = {
         # --- Global Pins (Essentials) ---
         "WhatsApp" = {
-          id = "11111111-1111-1111-1111-111111111111";
+          id = "4fb8d8ca-6a44-495d-a649-d7ba143087d4";
           url = "https://web.whatsapp.com";
           isEssential = true;
           position = 10;
         };
         "Gmail" = {
-          id = "22222222-2222-2222-2222-222222222222";
+          id = "7b057cb0-2bc7-4549-8063-47e997f07810";
           url = "https://mail.google.com";
           isEssential = true;
           position = 20;
         };
         "Notion" = {
-          id = "33333333-3333-3333-3333-333333333333";
+          id = "7f58b465-f3dc-4527-95fa-ad8d5ce3704a";
           url = "https://www.notion.so";
           isEssential = true;
           position = 30;
         };
         "Notion Calendar" = {
-          id = "44444444-4444-4444-4444-444444444444";
+          id = "9e42b642-0783-4b98-ba53-eb9973a072ca";
           url = "https://calendar.notion.so";
           isEssential = true;
           position = 40;
         };
         "Dashboard" = {
-          id = "55555555-5555-5555-5555-555555555555";
+          id = "9f5246cb-25d3-4b9d-b7ce-5097027f5099";
           url = "https://lukpac.dev";
           isEssential = true;
           position = 50;
@@ -158,58 +149,58 @@ in {
 
         # --- Private Pinned Tabs ---
         "Claude (Private)" = {
-          id = "eb7870a6-ca65-4d2b-9999-123456aaa012";
+          id = "a7208a35-8444-4aca-8cba-c5c5069091b9";
           url = "https://claude.ai";
           container = 1;
           workspace = "d4e5f6a1-8901-23ab-cdef-4567890123ab";
           position = 101;
         };
         "Gemini (Private)" = {
-          id = "b2c3d4e5-6789-01ab-cdef-2345678901ab";
+          id = "f94f025e-c533-4c8e-80f8-f3761fea7c30";
           url = "https://gemini.google.com";
           container = 1;
           workspace = "d4e5f6a1-8901-23ab-cdef-4567890123ab";
           position = 102;
         };
         "Seerr" = {
-          id = "eb7870a6-ca65-4d2b-9999-123456789016";
+          id = "db4f4d7f-1001-4d92-8685-fc7217a66783";
           url = "https://seerr.media.lukpac.dev";
           container = 1;
           workspace = "d4e5f6a1-8901-23ab-cdef-4567890123ab";
           position = 103;
         };
         "Jellyfin" = {
-          id = "eb7870a6-ca65-4d2b-9999-123456789017";
+          id = "bb3f3165-edf7-44ff-898b-c42f42331fbf";
           url = "https://jellyfin.media.lukpac.dev";
           container = 1;
           workspace = "d4e5f6a1-8901-23ab-cdef-4567890123ab";
-          position = 103;
+          position = 104;
         };
 
         # --- Education Pinned Tabs ---
         "Claude (Education)" = {
-          id = "bbbbbmmm-bbbb-bbbb-bbbb-bbbbbbbbbbbm";
+          id = "1f2b1553-4e09-494b-8c7a-d737f7139f8f";
           url = "https://claude.ai";
           container = 2;
           workspace = "f6a1b2c3-0123-45ab-cdef-6789012345ab";
           position = 201;
         };
         "Gemini (Education)" = {
-          id = "bbbbbmmm-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+          id = "16e4030b-0051-4ccf-b9a0-1229ec8892cf";
           url = "https://gemini.google.com";
           container = 2;
           workspace = "f6a1b2c3-0123-45ab-cdef-6789012345ab";
           position = 202;
         };
         "Tiss" = {
-          id = "c3d4e5f6-7890-12ab-cdef-3456789012ab";
+          id = "5de18174-4247-465d-bbb4-a99ad8f44adf";
           url = "https://tiss.tuwien.ac.at/";
           container = 2;
           workspace = "f6a1b2c3-0123-45ab-cdef-6789012345ab";
           position = 203;
         };
         "Tuwel" = {
-          id = "c3d4e5f6-7890-12ab-cdef-3456789012ac";
+          id = "f40fe568-5101-4c41-a47a-8515e095bdc8";
           url = "https://tuwel.tuwien.ac.at/my";
           container = 2;
           workspace = "f6a1b2c3-0123-45ab-cdef-6789012345ab";
@@ -218,21 +209,21 @@ in {
 
         # --- Work Pinned Tabs ---
         "Claude (Work)" = {
-          id = "99999999-9999-9999-9999-999999999999";
+          id = "74c7e342-d1bd-4d61-9dc6-1e70af8317dd";
           url = "https://claude.ai";
           container = 3;
           workspace = "e5f6a1b2-9012-34ab-cdef-5678901234ab";
           position = 301;
         };
         "Gemini (Work)" = {
-          id = "88888888-8888-8888-8888-888888888888";
+          id = "abfd581b-b48c-4d7c-87b9-e79bf08f1ed7";
           url = "https://gemini.google.com";
           container = 3;
           workspace = "e5f6a1b2-9012-34ab-cdef-5678901234ab";
           position = 302;
         };
         "GitHub Repos" = {
-          id = "48e8a119-5a14-4826-9545-91c8e8dd3bf6";
+          id = "d90283de-3950-4cc0-9f93-3bc027719518";
           url = "https://github.com/DrPacar?tab=repositories";
           container = 3;
           workspace = "e5f6a1b2-9012-34ab-cdef-5678901234ab";
@@ -241,35 +232,35 @@ in {
 
         # --- Chess Pinned Tabs ---
         "Claude (Chess)" = {
-          id = "cc000001-cc00-cc00-cc00-cc0000000001";
+          id = "3e8a6c6f-5db4-4355-9fb1-b3a9396750ed";
           url = "https://claude.ai";
           container = 4;
           workspace = "a1b2c3d4-1234-56ab-cdef-7890123456ab";
           position = 401;
         };
         "Gemini (Chess)" = {
-          id = "cc000001-cc00-cc00-cc00-cc0000000002";
+          id = "c6f176c4-a342-42e6-af32-5b953081a910";
           url = "https://gemini.google.com";
           container = 4;
           workspace = "a1b2c3d4-1234-56ab-cdef-7890123456ab";
           position = 402;
         };
         "Chess.com Library" = {
-          id = "cc000001-cc00-cc00-cc00-cc0000000003";
+          id = "4232d8fa-99f8-4d08-ba70-788550c044d7";
           url = "https://www.chess.com/library";
           container = 4;
           workspace = "a1b2c3d4-1234-56ab-cdef-7890123456ab";
           position = 403;
         };
         "Chess.com Events" = {
-          id = "cc000001-cc00-cc00-cc00-cc0000000004";
+          id = "a1b48d30-cff2-48c8-b349-6904a60ca245";
           url = "https://www.chess.com/events";
           container = 4;
           workspace = "a1b2c3d4-1234-56ab-cdef-7890123456ab";
           position = 404;
         };
         "Lichess" = {
-          id = "cc000002-cc00-cc00-cc00-cc0000000005";
+          id = "7f6a063d-1770-4ad1-b617-acbce6fe8395";
           url = "https://lichess.org";
           container = 4;
           workspace = "a1b2c3d4-1234-56ab-cdef-7890123456ab";
