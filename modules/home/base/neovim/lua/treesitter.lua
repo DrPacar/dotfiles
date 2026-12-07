@@ -2,18 +2,18 @@
 -- Treesitter Syntax Highlighting & Indentation
 -- ==========================================================================
 
-local ts_ok, ts = pcall(require, "nvim-treesitter.configs")
-if ts_ok then
-  ts.setup({
-    highlight = {
-      enable = true,
-      additional_vim_regex_highlighting = false,
-    },
-    indent = {
-      enable = true,
-    },
-  })
-end
+-- nvim-treesitter (main branch) only ships parsers; highlighting and
+-- indentation are started per buffer. Parsers come from Nix, so buffers
+-- without one keep the regex syntax.
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("UserTreesitter", { clear = true }),
+  callback = function(ev)
+    if not pcall(vim.treesitter.start, ev.buf) then
+      return
+    end
+    vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+  end,
+})
 
 -- Sticky Headers / Code Context (nvim-treesitter-context)
 local context_ok, context = pcall(require, "treesitter-context")
