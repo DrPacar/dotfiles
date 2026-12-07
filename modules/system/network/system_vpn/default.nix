@@ -224,7 +224,9 @@ in {
         # cgroups of bypass services that are already running back in.
         system-vpn-bypass-sync = mkIf (vpn.bypassUnits != []) {
           description = "Restore VPN bypass cgroups after nftables (re)loads";
-          wantedBy = ["nftables.service"];
+          # multi-user.target too: a live switch starts new units wanted there, but not
+          # ones wanted only by nftables.service, and an inactive unit misses the reloads
+          wantedBy = ["nftables.service" "multi-user.target"];
           after = ["nftables.service"];
           partOf = ["nftables.service"];
           unitConfig.ReloadPropagatedFrom = ["nftables.service"];

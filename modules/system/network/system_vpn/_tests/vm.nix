@@ -395,6 +395,10 @@ in
             m.wait_for_unit(WG)
             m.wait_until_succeeds("ping -c1 -W2 -I wg-system 10.2.0.1", timeout=60)
         client.wait_for_unit("bypass-daemon.service")
+        # Must be active, or nftables reloads are not propagated to it; a live switch
+        # only starts it because multi-user.target wants it
+        client.wait_for_unit("system-vpn-bypass-sync.service")
+        client.succeed("systemctl list-dependencies --plain multi-user.target | grep -q system-vpn-bypass-sync")
         # Watchdog runs are triggered by the test only
         client.succeed("systemctl stop wg-system-watchdog.timer")
 
