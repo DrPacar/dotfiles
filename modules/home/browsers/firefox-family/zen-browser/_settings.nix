@@ -207,6 +207,9 @@
   # Fullscreen Transition / URL Bar / New Tab
   "full-screen-api.transition-duration.enter" = "0 0";
   "full-screen-api.transition-duration.leave" = "0 0";
+  # Keep the sidebar in fullscreen instead of sliding it off the top of
+  # the screen and back in whenever the mouse nears the edge
+  "browser.fullscreen.autohide" = false;
   "browser.urlbar.trending.featureGate" = false;
 
   "browser.newtabpage.activity-stream.default.sites" = "";
