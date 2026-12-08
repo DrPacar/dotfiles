@@ -2,12 +2,11 @@
   home.packages = with pkgs; let
     customVmOpts = writeText "jetbrains.vmoptions" ''
       -Xms256m
-      -Xmx2048m
+      -Xmx4096m
       -XX:ReservedCodeCacheSize=512m
       -XX:+IgnoreUnrecognizedVMOptions
       -XX:+UseG1GC
       -XX:SoftRefLRUPolicyMSPerMB=50
-      -XX:CICompilerCount=2
       -XX:+HeapDumpOnOutOfMemoryError
       -XX:-OmitStackTraceInFastThrow
       -Dawt.toolkit.name=XToolkit
