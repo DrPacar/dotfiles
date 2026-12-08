@@ -104,7 +104,7 @@ if conform_ok then
       typst = { "typstyle" },
       lua = { "stylua" },
       java = { "google-java-format" },
-      python = { "isort", "black" },
+      python = { "ruff_organize_imports", "ruff_format" },
       rust = { "rustfmt" },
     },
     format_on_save = {

@@ -111,6 +111,31 @@ vim.lsp.config("lua_ls", {
   },
 })
 
+-- Python: basedpyright for types and navigation, ruff for linting.
+-- Ruff (via conform) owns import sorting; "standard" keeps type checking
+-- useful without the strictness of the "recommended" default.
+vim.lsp.config("basedpyright", {
+  settings = {
+    basedpyright = {
+      disableOrganizeImports = true,
+      analysis = {
+        typeCheckingMode = "standard",
+      },
+    },
+  },
+})
+
+-- Ruff has no useful hover; leave K to basedpyright
+vim.api.nvim_create_autocmd("LspAttach", {
+  group = vim.api.nvim_create_augroup("UserRuffHover", { clear = true }),
+  callback = function(ev)
+    local client = vim.lsp.get_client_by_id(ev.data.client_id)
+    if client and client.name == "ruff" then
+      client.server_capabilities.hoverProvider = false
+    end
+  end,
+})
+
 -- Enable configured LSP servers if executable
 local servers = {
   nil_ls = vim.fn.executable("nil") == 1,
@@ -118,7 +143,8 @@ local servers = {
   texlab = vim.fn.executable("texlab") == 1,
   lua_ls = vim.fn.executable("lua-language-server") == 1,
   jdtls = vim.fn.executable("jdtls") == 1,
-  pyright = vim.fn.executable("pyright") == 1,
+  basedpyright = vim.fn.executable("basedpyright-langserver") == 1,
+  ruff = vim.fn.executable("ruff") == 1,
   rust_analyzer = vim.fn.executable("rust-analyzer") == 1,
   gopls = vim.fn.executable("gopls") == 1,
 }

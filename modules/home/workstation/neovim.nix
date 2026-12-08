@@ -8,6 +8,8 @@
       texlab
       lua-language-server
       jdt-language-server
+      basedpyright
+      ruff
 
       # Formatters
       stylua
