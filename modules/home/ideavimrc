@@ -33,6 +33,22 @@ sethandler <C-l> a:vim
 sethandler <C-d> a:vim
 sethandler <C-u> a:vim
 
+" Vim essentials in normal/visual mode, IDE actions while typing
+" (redo, jump list, window commands, scrolling, increment/decrement,
+" visual block; insert mode keeps paste, Override/Implement Methods etc.)
+sethandler <C-r> n-v:vim i:ide
+sethandler <C-o> n-v:vim i:ide
+sethandler <C-i> n-v:vim i:ide
+sethandler <C-w> n-v:vim i:ide
+sethandler <C-v> n-v:vim i:ide
+sethandler <C-e> n-v:vim i:ide
+sethandler <C-y> n-v:vim i:ide
+sethandler <C-f> n-v:vim i:ide
+sethandler <C-b> n-v:vim i:ide
+sethandler <C-a> n-v:vim i:ide
+sethandler <C-x> n-v:vim i:ide
+sethandler <C-[> a:vim
+
 " --- Extensions (mini.surround, mini.comment, yank highlight, which-key) --
 set surround
 set commentary
