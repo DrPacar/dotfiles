@@ -1,0 +1,151 @@
+" ==========================================================================
+" IdeaVim: mirrors the Neovim config in modules/home/base/neovim/lua
+" ==========================================================================
+" Keys match nvim; plugin features (Telescope, LSP, Gitsigns, Conform, Yazi)
+" map to the IntelliJ action that does the same job. Find an action's id
+" with :actionlist <word> or by enabling "IDE Actions" tracking in IdeaVim.
+
+let mapleader = " "
+let maplocalleader = " "
+
+" --- Options (options.lua) ------------------------------------------------
+set number
+set relativenumber
+set scrolloff=8
+set sidescrolloff=8
+set ignorecase
+set smartcase
+set hlsearch
+set incsearch
+set clipboard^=unnamedplus,unnamed
+set splitright
+set splitbelow
+
+" --- IdeaVim specifics ----------------------------------------------------
+set ideajoin                   " J joins lines the IDE way
+set ideaput                    " paste through the IDE (keeps formatting)
+set idearefactormode=keep      " stay in the current mode during refactors
+set visualbell
+
+" Ctrl keys used below go to Vim instead of the IDE
+sethandler <C-h> a:vim
+sethandler <C-j> a:vim
+sethandler <C-k> a:vim
+sethandler <C-l> a:vim
+sethandler <C-d> a:vim
+sethandler <C-u> a:vim
+
+" --- Extensions (mini.surround, mini.comment, yank highlight, which-key) --
+set surround
+set commentary
+set highlightedyank
+let g:highlightedyank_highlight_duration = "150"
+
+" Needs the "Which-Key" plugin from the Marketplace
+set which-key
+set notimeout
+let g:WhichKey_DefaultDelay = 200
+
+" --- General keymaps (keymaps.lua) ----------------------------------------
+nnoremap <Esc> :nohlsearch<CR><Esc>
+
+nnoremap <leader>w :w<CR>
+nnoremap <leader>q <Action>(CloseContent)
+
+" Window navigation
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+
+" Splits
+nmap <leader>sv <Action>(SplitVertically)
+nmap <leader>sh <Action>(SplitHorizontally)
+nmap <leader>sx <Action>(Unsplit)
+
+" Buffers (editor tabs)
+nmap [b <Action>(PreviousTab)
+nmap ]b <Action>(NextTab)
+nmap <leader>bd <Action>(CloseContent)
+
+" Keep cursor centered
+nnoremap <C-d> <C-d>zz
+nnoremap <C-u> <C-u>zz
+nnoremap n nzzzv
+nnoremap N Nzzzv
+
+" Move selection up/down
+vmap J <Action>(MoveLineDown)
+vmap K <Action>(MoveLineUp)
+
+" Delete/change do not overwrite the clipboard
+nnoremap d "_d
+vnoremap d "_d
+nnoremap D "_D
+vnoremap D "_D
+nnoremap c "_c
+vnoremap c "_c
+nnoremap C "_C
+vnoremap C "_C
+nnoremap x "_x
+vnoremap x "_x
+nnoremap X "_X
+vnoremap X "_X
+
+" Paste over a selection without losing the clipboard
+xnoremap p "_dP
+xnoremap <leader>p "_dP
+
+" Explicit cut
+nnoremap <leader>x "+d
+vnoremap <leader>x "+d
+nnoremap <leader>X "+D
+vnoremap <leader>X "+D
+
+" Inlay hints
+nmap <leader>th <Action>(ToggleInlayHintsGloballyAction)
+
+" --- Find (Telescope) -----------------------------------------------------
+nmap <leader>ff <Action>(GotoFile)
+nmap <leader>fg <Action>(FindInPath)
+nmap <leader>fb <Action>(Switcher)
+nmap <leader>fr <Action>(RecentFiles)
+nmap <leader>fd <Action>(ActivateProblemsViewToolWindow)
+nmap <leader>fh <Action>(GotoAction)
+nmap <leader>/ <Action>(Find)
+
+" --- Code / LSP (lsp.lua) -------------------------------------------------
+nmap gd <Action>(GotoDeclaration)
+nmap gD <Action>(GotoDeclaration)
+nmap gi <Action>(GotoImplementation)
+nmap gr <Action>(ShowUsages)
+nmap K <Action>(QuickJavaDoc)
+nmap <leader>cr <Action>(RenameElement)
+nmap <leader>ca <Action>(ShowIntentionActions)
+vmap <leader>ca <Action>(ShowIntentionActions)
+nmap <leader>cd <Action>(ShowErrorDescription)
+nmap [d <Action>(GotoPreviousError)
+nmap ]d <Action>(GotoNextError)
+
+" Formatting (conform.nvim)
+nmap <leader>cf <Action>(ReformatCode)
+vmap <leader>cf <Action>(ReformatCode)
+
+" --- Git hunks (gitsigns) -------------------------------------------------
+nmap ]h <Action>(VcsShowNextChangeMarker)
+nmap [h <Action>(VcsShowPrevChangeMarker)
+nmap <leader>hp <Action>(VcsShowCurrentChangeMarker)
+nmap <leader>hr <Action>(Vcs.RollbackChangedLines)
+nmap <leader>hb <Action>(Annotate)
+
+" --- File manager (yazi) --------------------------------------------------
+nmap <leader>e <Action>(SelectInProjectView)
+nmap <leader>cw <Action>(ActivateProjectToolWindow)
+
+" --- Which-key group labels (plugins.lua) ---------------------------------
+let g:WhichKeyDesc_find = "<leader>f Find"
+let g:WhichKeyDesc_splits = "<leader>s Splits"
+let g:WhichKeyDesc_buffers = "<leader>b Buffers"
+let g:WhichKeyDesc_hunks = "<leader>h Git Hunks"
+let g:WhichKeyDesc_code = "<leader>c Code / LSP"
+let g:WhichKeyDesc_toggle = "<leader>t Toggle"

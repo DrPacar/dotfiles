@@ -30,6 +30,9 @@
     (wrapJetbrains jetbrains.datagrip "DATAGRIP_VM_OPTIONS")
   ];
 
+  # IdeaVim config mirroring the Neovim keymaps
+  home.file.".ideavimrc".source = ./ideavimrc;
+
   home.sessionVariables = {
     _JAVA_AWT_WM_NONREPARENTING = "1";
   };
