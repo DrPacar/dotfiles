@@ -93,10 +93,22 @@ _: {
       {
         match = {
           class = "^(jetbrains-.*)$";
-          title = "^(Welcome to .*|Settings|Structure|.*Project Structure.*|Confirm Exit|Tip of the Day)$";
+          title = "^(Welcome to .*|Confirm Exit|Tip of the Day)$";
         };
         float = true;
         center = true;
+      }
+      # Large dialogs (title may carry the project name, e.g. "Settings – foo"):
+      # IntelliJ asks for the whole screen when it has no saved size
+      {
+        match = {
+          class = "^(jetbrains-.*)$";
+          title = "^(Settings.*|Structure.*|.*Project Structure.*)$";
+        };
+        float = true;
+        center = true;
+        size = "1600 1000";
+        persistent_size = true;
       }
 
       # Gaming: low latency, tearing permitted, no compositor blur/shadow overhead
