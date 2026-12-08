@@ -412,7 +412,10 @@ in {
           }
           {
             on = ["g" "t"];
-            run = ''shell 'ghostty --working-directory="$PWD" 2>/dev/null &' --orphan'';
+            # A bare `ghostty` hands off to the running instance and then
+            # hangs without a window; +new-window is the supported way and
+            # opens in the current directory.
+            run = "shell 'ghostty +new-window' --orphan";
             desc = "Open Ghostty terminal here";
           }
           # Smart enter: enter dir or open file with 'l'
