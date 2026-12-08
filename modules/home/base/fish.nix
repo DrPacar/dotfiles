@@ -26,7 +26,7 @@
     shellAbbrs = {
       # Navigation
       d = "cd ~/dotfiles";
-      u = "cd ~/uni";
+      u = "cd ~/haven/data/uni";
       s = "cd ~/shared";
       wo = "work_on";
 
