@@ -80,7 +80,7 @@ end)
 local blink_ok, blink = pcall(require, "blink.cmp")
 if blink_ok then
   blink.setup({
-    keymap = { preset = "default" },
+    keymap = { preset = "super-tab" },
     appearance = {
       use_nvim_cmp_as_default = true,
       nerd_font_variant = "mono",
