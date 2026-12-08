@@ -93,7 +93,8 @@ in {
         sort_sensitive = false;
         sort_dir_first = true;
         linemode = "size";
-        show_hidden = true;
+        # Toggle with . when needed
+        show_hidden = false;
         show_symlink = true;
       };
 
@@ -490,12 +491,11 @@ in {
         ]
         # Directory Navigation Jumps (g + key)
         ++ [
-          (mkJump "d" "~/dotfiles" "dotfiles")
-          (mkJump "u" "~/uni" "uni")
-          (mkJump "s" "~/shared" "shared folder")
-          (mkJump "S" "~/haven/data" "haven/data")
-          (mkJump "m" "/mnt/data" "/mnt/data")
+          (mkJump "." "~/dotfiles" "dotfiles")
+          (mkJump "d" "~/haven/data" "haven/data")
           (mkJump "D" "~/Downloads" "Downloads")
+          (mkJump "s" "~/shared" "shared folder")
+          (mkJump "u" "~/haven/data/uni" "uni")
           (mkJump "h" "~" "home")
         ];
     };
