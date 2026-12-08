@@ -48,7 +48,7 @@
       nos = "nh os switch";
       nob = "nh os boot";
       nfu = "nix flake update";
-      nhc = "nh clean all --keep 5";
+      nhc = "nh clean all --keep-since 7d --keep 3";
     };
 
     # Custom helper functions
