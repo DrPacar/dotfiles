@@ -17,13 +17,11 @@ set ignorecase
 set smartcase
 set hlsearch
 set incsearch
-set clipboard^=unnamedplus,unnamed
-set splitright
-set splitbelow
+" ideaput: paste through the IDE (keeps formatting)
+set clipboard^=unnamedplus,unnamed,ideaput
 
 " --- IdeaVim specifics ----------------------------------------------------
 set ideajoin                   " J joins lines the IDE way
-set ideaput                    " paste through the IDE (keeps formatting)
 set idearefactormode=keep      " stay in the current mode during refactors
 set visualbell
 
