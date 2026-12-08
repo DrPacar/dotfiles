@@ -9,7 +9,7 @@
   } (builtins.readFile ./sync-shared.py);
 
   # Discovery relies on UDP broadcasts that Wi-Fi drops, so each computer
-  # reaches the others at fixed addresses instead: over Tailscale anywhere,
+  # reaches the other devices at fixed addresses instead: over Tailscale anywhere,
   # over the LAN at home when Tailscale is off. KDE Connect only takes IPs;
   # the LAN ones are DHCP reservations on the router.
   computers = {
@@ -20,6 +20,11 @@
     raindrop = {
       tailscale = "100.64.0.3";
       lan = "192.168.0.6";
+    };
+    # iPhone; not a NixOS host, so it is only ever a peer
+    lantern = {
+      tailscale = "100.64.0.4";
+      lan = "192.168.0.7";
     };
   };
 
