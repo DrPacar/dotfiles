@@ -294,6 +294,9 @@
         "/data" # Shared data & paperless inbox
       ];
       exclude = [
+        # Already a backup copy (old photos, lantern backup); re-backing it up into
+        # the local repository on the same disk only doubles it and fills the disk
+        "/data/backups"
         "**/db.sqlite3-wal"
         "**/db.sqlite3-shm"
       ];
