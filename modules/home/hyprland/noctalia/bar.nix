@@ -18,14 +18,14 @@ in {
       padding = 16;
       widget_spacing = 8;
       shadow = true;
-      border = "outline";
+      border = "outline_variant";
       border_width = 1.0;
 
       capsule = true;
-      capsule_fill = "surface_variant";
+      capsule_fill = "surface_container";
       capsule_opacity = 0.70;
       capsule_radius = 8.0;
-      capsule_border = "outline";
+      capsule_border = "outline_variant";
       capsule_border_width = 1.0;
       hover_highlight = true;
 
@@ -33,10 +33,10 @@ in {
         {
           id = "sysmon";
           members = ["cpu" "ram"];
-          fill = "surface_variant";
+          fill = "surface_container";
           opacity = 0.70;
           radius = 8.0;
-          border = "outline";
+          border = "outline_variant";
           border_width = 1.0;
           padding = 6.0;
           widget_spacing = 6;
@@ -73,7 +73,7 @@ in {
       label_source = "id";
       focused_color = "primary";
       occupied_color = "secondary";
-      empty_color = "outline";
+      empty_color = "outline_variant";
       change_color_on_hover = true;
     };
 
