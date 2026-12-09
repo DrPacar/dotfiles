@@ -272,8 +272,9 @@
   sops.secrets.smb_data_password.restartUnits = ["samba-users.service"];
 
   # Encrypted backups of haven server services into local repository (/var/backup/restic)
+  # Disabled for now; the settings below are kept so it can be switched back on
   backup = {
-    enable = true;
+    enable = false;
     client = {
       enable = true;
       repository = "/var/backup/restic";
