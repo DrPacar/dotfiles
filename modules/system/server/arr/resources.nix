@@ -40,7 +40,7 @@
         "seerr-radarr"
         "seerr-setup"
         "seerr-sonarr"
-        "seerr-user-settings"
+        "seerr-users"
       ]
       ++ optional notifyEnabled "seerr-ntfy-webhook"
     )

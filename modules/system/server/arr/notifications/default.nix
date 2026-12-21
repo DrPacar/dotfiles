@@ -50,9 +50,9 @@ in {
         description = "Synchronize ntfy notification into Sonarr";
         # Must run strictly AFTER nixflix's sonarr-notifications.service, which
         # reconciles /api/v3/notification and would otherwise delete ntfy-arr.
-        after = ["sonarr.service" "sonarr-config.service" "sonarr-notifications.service" "ntfy-sh.service"];
+        after = ["sonarr.service" "sonarr-setup.service" "sonarr-notifications.service" "ntfy-sh.service"];
         requires = ["sonarr.service"];
-        wants = ["sonarr-config.service" "sonarr-notifications.service" "ntfy-sh.service"];
+        wants = ["sonarr-setup.service" "sonarr-notifications.service" "ntfy-sh.service"];
         partOf = ["sonarr.service" "sonarr-notifications.service"];
         wantedBy = ["multi-user.target" "sonarr-notifications.service"];
         restartTriggers = [arrNotifyPkg ./scripts/arr-notify-sync.py];
@@ -79,9 +79,9 @@ in {
         description = "Synchronize ntfy notification into Radarr";
         # Must run strictly AFTER nixflix's radarr-notifications.service, which
         # reconciles /api/v3/notification and would otherwise delete ntfy-arr.
-        after = ["radarr.service" "radarr-config.service" "radarr-notifications.service" "ntfy-sh.service"];
+        after = ["radarr.service" "radarr-setup.service" "radarr-notifications.service" "ntfy-sh.service"];
         requires = ["radarr.service"];
-        wants = ["radarr-config.service" "radarr-notifications.service" "ntfy-sh.service"];
+        wants = ["radarr-setup.service" "radarr-notifications.service" "ntfy-sh.service"];
         partOf = ["radarr.service" "radarr-notifications.service"];
         wantedBy = ["multi-user.target" "radarr-notifications.service"];
         restartTriggers = [arrNotifyPkg ./scripts/arr-notify-sync.py];

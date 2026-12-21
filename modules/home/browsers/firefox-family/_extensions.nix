@@ -1,4 +1,6 @@
-{exclude ? []}: let
+{
+  exclude ? [],
+}: let
   extensions = {
     "adguardadblocker@adguard.com" = {
       install_url = "https://addons.mozilla.org/firefox/downloads/latest/adguard-adblocker/latest.xpi";

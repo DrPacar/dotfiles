@@ -14,7 +14,9 @@
 #
 # Run (needs the files to be tracked by git, staging is enough):
 #   nix build -L --impure -f modules/system/network/system_vpn/_tests/vm.nix
-{flake ? builtins.getFlake (toString ../../../../..)}: let
+{
+  flake ? builtins.getFlake (toString ../../../../..),
+}: let
   # Exactly the nixpkgs revision haven is built from
   pkgs = import flake.nixosConfigurations.haven.pkgs.path {system = "x86_64-linux";};
   inherit (pkgs) lib;

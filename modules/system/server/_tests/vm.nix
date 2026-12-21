@@ -8,7 +8,9 @@
 #   nix build -L --impure -f modules/system/server/_tests/vm.nix
 # Interactive debugging:
 #   nix build --impure -f modules/system/server/_tests/vm.nix driverInteractive && ./result/bin/nixos-test-driver
-{flake ? builtins.getFlake (toString ../../../..)}: let
+{
+  flake ? builtins.getFlake (toString ../../../..),
+}: let
   inherit (flake) inputs;
   # Exactly the nixpkgs revision haven is built from
   pkgs = import flake.nixosConfigurations.haven.pkgs.path {

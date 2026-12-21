@@ -219,7 +219,9 @@
   in
     lib.concatMap toProbe (builtins.filter (m: m.enable) svc.monitors);
 
-  checkSubmodule = {defaultLabel ? "check"}:
+  checkSubmodule = {
+    defaultLabel ? "check",
+  }:
     types.submodule {
       options = {
         enable = mkOption {

@@ -33,21 +33,21 @@ in {
       })
       (lib.optionalAttrs cfg.sonarr.enable {
         arr_sonarr_api_key.restartUnits =
-          lib.optional cfg.sonarr.enable "sonarr-config.service"
+          lib.optional cfg.sonarr.enable "sonarr-setup.service"
           ++ lib.optional (cfg.prowlarr.enable && cfg.sonarr.enable) "prowlarr-applications.service"
           ++ lib.optional (cfg.seerr.enable && cfg.sonarr.enable) "seerr-sonarr.service"
           ++ lib.optional (cfg.bazarr.enable && cfg.sonarr.enable) "bazarr.service";
       })
       (lib.optionalAttrs cfg.radarr.enable {
         arr_radarr_api_key.restartUnits =
-          lib.optional cfg.radarr.enable "radarr-config.service"
+          lib.optional cfg.radarr.enable "radarr-setup.service"
           ++ lib.optional (cfg.prowlarr.enable && cfg.radarr.enable) "prowlarr-applications.service"
           ++ lib.optional (cfg.seerr.enable && cfg.radarr.enable) "seerr-radarr.service"
           ++ lib.optional (cfg.bazarr.enable && cfg.radarr.enable) "bazarr.service";
       })
       (lib.optionalAttrs cfg.prowlarr.enable {
         arr_prowlarr_api_key.restartUnits =
-          lib.optional cfg.prowlarr.enable "prowlarr-config.service"
+          lib.optional cfg.prowlarr.enable "prowlarr-setup.service"
           ++ lib.optional cfg.prowlarr.enable "prowlarr-applications.service";
       })
       (lib.optionalAttrs cfg.seerr.enable {
@@ -72,9 +72,9 @@ in {
         ${cfg.adminPasswordSecretName}.restartUnits =
           lib.optional cfg.jellyfin.enable "jellyfin.service"
           ++ lib.optional cfg.qbittorrent.enable "qbittorrent.service"
-          ++ lib.optional cfg.sonarr.enable "sonarr-config.service"
-          ++ lib.optional cfg.radarr.enable "radarr-config.service"
-          ++ lib.optional cfg.prowlarr.enable "prowlarr-config.service";
+          ++ lib.optional cfg.sonarr.enable "sonarr-setup.service"
+          ++ lib.optional cfg.radarr.enable "radarr-setup.service"
+          ++ lib.optional cfg.prowlarr.enable "prowlarr-setup.service";
       }
     ];
   };

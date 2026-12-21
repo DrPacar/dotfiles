@@ -104,25 +104,25 @@
     h.units ++ h.notifyUnits ++ h.requireActive ++ lib.concatMap (p: lib.optional (p.unit != null) p.unit ++ p.requireActive) h.probes) (builtins.attrValues supervised));
 
   probeAssertions = lib.concatLists (lib.mapAttrsToList (key: svc:
-    map (p: {
-      assertion =
-        (p.type != "http" || p.url != null)
-        && (p.type != "tcp" || p.port != null)
-        && (p.type != "dns" || p.query != null)
-        && (p.type != "command" || p.command != []);
-      message = "server.services.${key}.health.probes (${p.name}): '${p.type}' probes require ${
-        {
-          http = "'url'";
-          tcp = "'port'";
-          dns = "'query'";
-          command = "a non-empty 'command'";
-        }.${
-          p.type
-        }
-      }.";
-    })
-    svc.health.probes)
-  supervised);
+      map (p: {
+        assertion =
+          (p.type != "http" || p.url != null)
+          && (p.type != "tcp" || p.port != null)
+          && (p.type != "dns" || p.query != null)
+          && (p.type != "command" || p.command != []);
+        message = "server.services.${key}.health.probes (${p.name}): '${p.type}' probes require ${
+          {
+            http = "'url'";
+            tcp = "'port'";
+            dns = "'query'";
+            command = "a non-empty 'command'";
+          }.${
+            p.type
+          }
+        }.";
+      })
+      svc.health.probes)
+    supervised);
 
   # systemd policy for supervised long-running units. Everything uses mkDefault (or
   # list merging) so explicit upstream/module settings always win.
@@ -164,11 +164,11 @@ in {
         }
       ]
       ++ lib.concatLists (lib.mapAttrsToList (key: svc: (map (dep: {
-          assertion = supervised ? ${dep} && supervised.${dep}.health.units != [];
-          message = "server.services.${key}.health.dependsOn: '${dep}' is not a supervised service (it needs health.units).";
-        })
-        svc.health.dependsOn))
-      supervised)
+            assertion = supervised ? ${dep} && supervised.${dep}.health.units != [];
+            message = "server.services.${key}.health.dependsOn: '${dep}' is not a supervised service (it needs health.units).";
+          })
+          svc.health.dependsOn))
+        supervised)
       ++ map (u: {
         assertion = config.systemd.services ? ${stripService u};
         message = "server supervisor: unit '${u}' is referenced by a health definition but no such systemd service is defined.";

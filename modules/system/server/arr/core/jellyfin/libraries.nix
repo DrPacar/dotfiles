@@ -144,10 +144,10 @@ in {
           };
       }
       // (mapAttrs (_name: custom:
-        commonLibSettings
-        // {
-          inherit (custom) collectionType paths enableRealtimeMonitor;
-        })
-      libCfg.custom);
+          commonLibSettings
+          // {
+            inherit (custom) collectionType paths enableRealtimeMonitor;
+          })
+        libCfg.custom);
   };
 }
