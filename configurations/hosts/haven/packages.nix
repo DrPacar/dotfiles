@@ -149,6 +149,9 @@
       ];
     };
 
+    # iPhone push without the ntfy.sh upstream detour; mirrors the ntfy topics
+    bark.enable = true;
+
     # Media automation stack (Arr Stack)
     arr = {
       enable = true;
@@ -270,6 +273,7 @@
 
   # A new Samba password takes effect without a reboot
   sops.secrets.smb_data_password.restartUnits = ["samba-users.service"];
+  sops.secrets.bark_device_keys.restartUnits = ["bark-bridge.service"];
 
   # Encrypted backups of haven server services into local repository (/var/backup/restic)
   # Disabled for now; the settings below are kept so it can be switched back on
